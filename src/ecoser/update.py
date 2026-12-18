@@ -1,13 +1,17 @@
-"""ecoser always downloads with the latest release of monitoreo: this module compares the installed version with the
-tag of the latest release on GitHub and, when asked, installs it (pip, from the tag). The app calls it at every start,
+"""ecoser always downloads with the latest release of monitoreo: this module compares the installed version of the
+package with that of the latest release on GitHub and, when asked, installs it (pip, from the tag). The tag of a release
+is the version of the QGIS plugin (v0.3.112), not that of the package (0.3.122), so the version of the package comes
+from the pyproject.toml of the tag. The app calls it at every start,
 as the updater of borreguil-detector does with its own code; without a connection it keeps the installed version."""
 
 import json
+import re
 import subprocess
 import sys
 import urllib.request
 
 RELEASES = 'https://api.github.com/repos/monitoreo-obsnev/monitoreo/releases/latest'
+PYPROJECT = 'https://raw.githubusercontent.com/monitoreo-obsnev/monitoreo/{tag}/pyproject.toml'
 REPO = 'https://github.com/monitoreo-obsnev/monitoreo'
 
 
@@ -17,13 +21,22 @@ def parse(v):
 	return Version(str(v).strip().lstrip('v'))
 
 
+def package_version(pyproject):
+	"""The version of the package in the text of a pyproject.toml, or None."""
+	m = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', pyproject, re.M)
+	return m.group(1) if m else None
+
+
 def latest(timeout=10):
-	"""The tag of the latest release of monitoreo (e.g. 'v0.3.111'), or None without a connection."""
+	"""(tag, package version) of the latest release of monitoreo (e.g. ('v0.3.112', '0.3.122')), or (None, None)
+	without a connection."""
 	try:
 		with urllib.request.urlopen(RELEASES, timeout=timeout) as r:
-			return json.load(r)['tag_name']
+			tag = json.load(r)['tag_name']
+		with urllib.request.urlopen(PYPROJECT.format(tag=tag), timeout=timeout) as r:
+			return tag, package_version(r.read().decode('utf-8'))
 	except Exception:
-		return None
+		return None, None
 
 
 def installed():
@@ -35,7 +48,8 @@ def installed():
 
 
 def outdated(current, newest):
-	"""True when NEWEST (a tag) is newer than CURRENT (a version), or when monitoreo is not installed."""
+	"""True when NEWEST (the version of the package of the latest release) is newer than CURRENT (the installed one),
+	or when monitoreo is not installed."""
 	if newest is None:
 		return False
 	return current is None or parse(newest) > parse(current)
@@ -43,11 +57,11 @@ def outdated(current, newest):
 
 def ensure_latest(install=True, log=print):
 	"""Install the latest release of monitoreo if the installed one is older. Returns the version in use."""
-	current, newest = installed(), latest()
+	current, (tag, newest) = installed(), latest()
 	if not outdated(current, newest):
 		return current
-	log(f'monitoreo {current or "(none)"} -> {newest}')
+	log(f'monitoreo {current or "(none)"} -> {newest} ({tag})')
 	if install:
-		subprocess.run([sys.executable, '-m', 'pip', 'install', '--upgrade', f'monitoreo @ git+{REPO}@{newest}'],
+		subprocess.run([sys.executable, '-m', 'pip', 'install', '--upgrade', f'monitoreo @ git+{REPO}@{tag}'],
 		               check=True)
 	return newest

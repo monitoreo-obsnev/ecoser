@@ -10,7 +10,7 @@ input of the model.
     inputs:                            # each input: an Earth Engine variable of MonitorEO or a local file
       precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
                       interannual: mean, unit: mm}
-      lulc: {image: ESA/WorldCover/v200, band: Map, resample: nearest, aggregate: none, categorical: true}
+      lulc: {image: ESA/WorldCover/v200, band: Map, categorical: true}
       watersheds: {file: cuencas.gpkg}
     tables:                            # parameter tables (see tables.py): a file of tablas/ or a path
       biophysical: awy_biophysical_worldcover.csv

@@ -53,12 +53,12 @@ def test_vector_inputs_must_be_files():
 	assert any("'watersheds' is a vector" in p for p in recipe.check(r))
 
 
-def test_monitoreo_recipe_keeps_order_and_makes_categorical_nearest():
+def test_monitoreo_recipe_keeps_order_and_passes_categorical():
 	r = recipe.load(AWY)
 	mr = fetch.monitoreo_recipe(r)
 	assert [v['name'] for v in mr['variables']] == ['precipitation', 'eto', 'lulc']
 	lulc = mr['variables'][2]
-	assert lulc['resample'] == 'nearest' and lulc['aggregate'] == 'none' and 'categorical' not in lulc
+	assert lulc['categorical'] is True and 'resample' not in lulc and 'aggregate' not in lulc  # monitoreo: the mode
 	assert mr['crs'] == 'EPSG:25830' and mr['study']['resolution'] == 100
 	assert mr['period'] == ['1991-01-01', '2020-12-31']
 

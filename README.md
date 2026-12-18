@@ -1,10 +1,12 @@
 # ecoser
 
+<p align="center"><img src="docs/logo/logo-1400.png" alt="ecoser" width="420"></p>
+
 *Servicios ecosistémicos con los modelos InVEST® de la Natural Capital Alliance, alimentados por MonitorEO*
 · *[English below](#english)*
 
 **Estado: esqueleto (0.0.1).** Todavía no hay tablas de parámetros validadas ni app de escritorio: ver
-[Plan](#plan).
+[Plan](#plan). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 ecoser prepara las entradas de algunos modelos de [InVEST](https://naturalcapitalalliance.stanford.edu/software/invest)
 con los datos que [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) descarga de Google Earth Engine y con
@@ -34,9 +36,9 @@ y su cuota de research EECUs por usuario.
 
 ## Plan
 
-Ver la propuesta de implementación del proyecto. Fases: F0, exportación categórica de capas externas en `monitoreo`;
-F1, este esqueleto; F2, Carbon; F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA); F4, Crop
-Production; F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector).
+Ver la propuesta de implementación del proyecto. Fases: F0, exportación categórica de capas externas en `monitoreo`
+(hecha: `categorical: true`, desde monitoreo v0.3.114); F1, este esqueleto; F2, Carbon;
+F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA); F4, Crop Production; F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector).
 
 ## Licencia y marca
 
@@ -53,7 +55,8 @@ ecoser prepares the inputs of some [InVEST](https://naturalcapitalalliance.stanf
 data that [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) downloads from Google Earth Engine and with local
 files, runs them through the Python API of `natcap.invest`, and checks the results against observations. It works
 without AI: a YAML recipe and the command line. Every download goes through the latest release of `monitoreo`.
-Parameter tables carry a source (DOI) and scope on every row. Status: skeleton (0.0.1).
+Parameter tables carry a source (DOI) and scope on every row. Status: skeleton (0.0.1). Documentation (in English):
+the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 Earth Engine computes with the project of the recipe (`project:`) or `EE_PROJECT`. Without either, it computes with
 the shared account of MonitorEO, like its other tools (ecoser is one of them from the version of `monitoreo` that adds

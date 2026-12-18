@@ -31,13 +31,8 @@ def monitoreo_recipe(recipe):
 		if isinstance(spec.get('metric'), list):
 			raise ValueError(f'input {name!r}: one metric per input, not a list')
 		v = {'name': name, **spec}
-		if 'categorical' in v:
-			# until monitoreo exports categorical layers outside its catalog (phase F0), nearest without aggregation
-			# is right only at the native pixel of the layer (10 m for WorldCover): at a coarser pixel Earth Engine
-			# takes its pyramids, not the majority class
-			v.pop('categorical')
-			v.setdefault('resample', 'nearest')
-			v.setdefault('aggregate', 'none')
+		# categorical: true goes to monitoreo as it is: class codes never interpolated nor averaged, the majority class
+		# (mode) on pixels bigger than those of the layer (monitoreo.variable.check_categorical, since v0.3.114)
 		variables.append(v)
 	out = {'crs': recipe['crs'], 'study': {'resolution': recipe['resolution'], 'buffer': 0, 'drive': False},
 	       'variables': variables}

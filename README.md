@@ -26,8 +26,11 @@ ecoser plan recipes/andalucia_awy.yaml      # la receta de monitoreo que descarg
 ecoser run recipes/andalucia_awy.yaml salida/
 ```
 
-Earth Engine calcula con el proyecto de la receta (o `EE_PROJECT`). La cuenta compartida de MonitorEO es solo para sus
-herramientas (`monitoreo.services.APPS`).
+Earth Engine calcula con el proyecto de la receta (`project:`) o de `EE_PROJECT`. Sin ninguno de los dos, calcula con la
+cuenta compartida de MonitorEO, como sus demás herramientas (ecoser es una de ellas desde la versión de `monitoreo` que
+la añade a `monitoreo.services.APPS`), con sus
+[condiciones de uso](https://github.com/monitoreo-obsnev/monitoreo/wiki/Conceptos#condiciones-de-uso-de-la-cuenta-compartida)
+y su cuota de research EECUs por usuario.
 
 ## Plan
 
@@ -51,6 +54,12 @@ data that [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) downloads f
 files, runs them through the Python API of `natcap.invest`, and checks the results against observations. It works
 without AI: a YAML recipe and the command line. Every download goes through the latest release of `monitoreo`.
 Parameter tables carry a source (DOI) and scope on every row. Status: skeleton (0.0.1).
+
+Earth Engine computes with the project of the recipe (`project:`) or `EE_PROJECT`. Without either, it computes with
+the shared account of MonitorEO, like its other tools (ecoser is one of them from the version of `monitoreo` that adds
+it to `monitoreo.services.APPS`), under its
+[terms of use](https://github.com/monitoreo-obsnev/monitoreo/wiki/Concepts#terms-of-use-of-the-shared-account) and
+its quota of research EECUs per user.
 
 GPL-3.0-or-later. InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed
 by the Natural Capital Alliance or Stanford University.

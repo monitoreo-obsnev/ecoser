@@ -68,3 +68,27 @@ def test_unknown_earth_engine_key_is_refused():
 	r['inputs']['eto']['colour'] = 'red'
 	with pytest.raises(ValueError, match='unknown keys colour'):
 		fetch.monitoreo_recipe(r)
+
+
+class FakeServices:
+	def __init__(self, apps):
+		self.APPS, self.app, self.project = apps, None, 'unset'
+
+	def set_app(self, name):
+		self.app = name
+
+	def init(self, project=None):
+		self.project = project
+		return project or ('shared' if self.app else None)
+
+
+def test_connect_as_ecoser_with_the_shared_account_without_a_project():
+	s = FakeServices(('python', 'ecoser'))
+	assert fetch.connect(s) == 'shared' and s.app == 'ecoser' and s.project is None
+	s = FakeServices(('python', 'ecoser'))
+	assert fetch.connect(s, 'mine') == 'mine' and s.app == 'ecoser'
+
+
+def test_connect_with_a_monitoreo_that_does_not_know_ecoser():
+	s = FakeServices(('python',))
+	assert fetch.connect(s) is None and s.app is None

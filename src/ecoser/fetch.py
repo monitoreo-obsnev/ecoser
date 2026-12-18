@@ -4,9 +4,9 @@ pixel size of the recipe of ecoser) over its study area. ecoser has no Earth Eng
 goes through monitoreo, in its latest release (see update.py), so that the same computation gives the same values as
 the other tools of MonitorEO.
 
-Earth Engine computes with the project of the recipe (or EE_PROJECT); a recipe of local files alone needs no Earth
-Engine. The shared account of MonitorEO is only for the
-tools of MonitorEO (monitoreo.services.APPS); ecoser can use it only if the team adds it there.
+Earth Engine computes with the project of the recipe (or EE_PROJECT) and, without one, with the shared account of
+MonitorEO, as one of its tools (services.set_app('ecoser'), in monitoreo.services.APPS since the version that adds
+it); a recipe of local files alone needs no Earth Engine.
 """
 
 import os
@@ -47,13 +47,21 @@ def monitoreo_recipe(recipe):
 	return out
 
 
+def connect(services, project=None):
+	"""Connect monitoreo to Earth Engine as ecoser: with PROJECT, or EE_PROJECT, and without them with the shared account
+	of MonitorEO. A monitoreo older than the one that knows ecoser (not in services.APPS) needs a project; init says so."""
+	if 'ecoser' in services.APPS:
+		services.set_app('ecoser')
+	return services.init(project)
+
+
 def download(recipe, folder, log=print):
 	"""Download the Earth Engine inputs of RECIPE to FOLDER with monitoreo, and return {input: GeoTIFF}."""
 	mr = monitoreo_recipe(recipe)
 	if not mr['variables']:
 		return {}
 	from monitoreo import recipe as mrecipe, services
-	services.init(recipe.get('project'))
+	connect(services, recipe.get('project'))
 	plan = mrecipe.plan(mr, recipe['area'], recipe.get('layer'), warn=log)
 	if len(plan.specs) != len(mr['variables']):
 		raise ValueError('one file per input: give each input a single metric')

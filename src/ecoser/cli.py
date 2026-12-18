@@ -1,0 +1,57 @@
+"""Command line of ecoser: ecoser check RECIPE | ecoser plan RECIPE | ecoser run RECIPE WORKSPACE | ecoser tables |
+ecoser update. Everything it does works without AI."""
+
+import argparse
+import json
+import sys
+
+from . import __version__, fetch, recipe as recipes, tables
+
+
+def main(argv=None):
+	p = argparse.ArgumentParser(prog='ecoser', description='Ecosystem services with InVEST® models, fed by MonitorEO')
+	p.add_argument('--version', action='version', version=__version__)
+	sub = p.add_subparsers(dest='command', required=True)
+	c = sub.add_parser('check', help='check a recipe and its tables, without Earth Engine')
+	c.add_argument('recipe')
+	pl = sub.add_parser('plan', help='the recipe of monitoreo that would download the Earth Engine inputs')
+	pl.add_argument('recipe')
+	r = sub.add_parser('run', help='download, prepare and run the model')
+	r.add_argument('recipe')
+	r.add_argument('workspace')
+	sub.add_parser('tables', help='check the published tables against tablas.json')
+	sub.add_parser('update', help='install the latest release of monitoreo')
+	a = p.parse_args(argv)
+	try:
+		if a.command == 'check':
+			r = recipes.load(a.recipe)
+			from .models import MODELS
+			problems = []
+			for name, spec in MODELS[r['model']].TABLES.items():
+				problems += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(r['tables'][name])),
+				                                                     spec['columns'])]
+			print('\n'.join(problems) or 'OK')
+			return 1 if problems else 0
+		if a.command == 'plan':
+			print(json.dumps(fetch.monitoreo_recipe(recipes.load(a.recipe)), indent=1))
+			return 0
+		if a.command == 'run':
+			from . import run
+			out = run.run(a.recipe, a.workspace)
+			print(json.dumps(out, indent=1, default=str))
+			return 0
+		if a.command == 'tables':
+			problems = tables.verify()
+			print('\n'.join(problems) or 'OK')
+			return 1 if problems else 0
+		if a.command == 'update':
+			from . import update
+			print(update.ensure_latest())
+			return 0
+	except (recipes.RecipeError, ValueError, FileNotFoundError, RuntimeError) as e:
+		print(f'error: {e}', file=sys.stderr)
+		return 2
+
+
+if __name__ == '__main__':
+	sys.exit(main())

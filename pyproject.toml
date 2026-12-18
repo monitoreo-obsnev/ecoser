@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecoser"
+version = "0.0.1"
+description = "Ecosystem services with the InVEST® models of the Natural Capital Alliance, fed by MonitorEO (University of Granada)"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "OBSNEV - Universidad de Granada" }]
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+# natcap.invest and GDAL come from conda-forge (environment.yml): PyPI has no wheels of natcap.invest for Linux nor
+# for Apple Silicon. monitoreo is not on PyPI: it is installed from its latest release (environment.yml, ecoser.update).
+dependencies = [
+    "pyyaml",
+    "numpy",
+    "packaging",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+ecoser = "ecoser.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ecoser = ["tablas/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+markers = ["ee: needs Earth Engine (set EE_PROJECT)", "invest: needs natcap.invest"]

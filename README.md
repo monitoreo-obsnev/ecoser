@@ -38,7 +38,8 @@ y su cuota de research EECUs por usuario.
 
 Ver la propuesta de implementación del proyecto. Fases: F0, exportación categórica de capas externas en `monitoreo`
 (hecha: `categorical: true`, desde monitoreo v0.3.114); F1, este esqueleto; F2, Carbon;
-F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA); F4, Crop Production; F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector).
+F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA); F4, Crop Production;
+F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector).
 
 ## Licencia y marca
 

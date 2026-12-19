@@ -15,7 +15,7 @@ from . import models
 
 EE_KEYS = {'index', 'sensor', 'collection', 'ref', 'image', 'band', 'band_reducer', 'scale', 'offset', 'unit',
            'terrain', 'metric', 'temporal', 'interannual', 'season', 'quality', 'resample', 'aggregate',
-           'exclude_landcover', 'where', 'categorical'}
+           'exclude_landcover', 'where', 'categorical', 'period'}  # period: its own, e.g. for MODIS
 
 
 def ee_inputs(recipe):

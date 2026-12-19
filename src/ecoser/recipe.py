@@ -96,8 +96,9 @@ def check(r):
 		elif m.INPUTS[name].get('monthly') and 'file' not in spec:
 			if spec.get('season'):
 				out.append(f'input {name!r} is monthly: ecoser gives each month its season, so leave season out')
-			if 'collection' in spec and (spec.get('temporal') != 'annual' or spec.get('metric') != 'sum'
-			                             or spec.get('interannual', 'mean') != 'mean'):
+			if 'collection' in spec and m.INPUTS[name].get('unit') == 'mm' and (
+			        spec.get('temporal') != 'annual' or spec.get('metric') != 'sum'
+			        or spec.get('interannual', 'mean') != 'mean'):
 				out.append(f'input {name!r} is the mean total of each month: give metric: sum, temporal: annual '
 				           '(the total of the month in each year) and interannual: mean')
 	if not r.get('period') and any(_needs_period(s) for s in inputs.values() if isinstance(s, dict)):

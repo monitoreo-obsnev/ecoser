@@ -35,9 +35,15 @@ INPUTS = {
 	# ecoser codes each pixel as class * 1000 + CN and writes the rows of the biophysical table (see derive)
 	'cn': {'kind': 'raster', 'unit': '1', 'optional': True},
 	'p0': {'kind': 'raster', 'unit': 'mm', 'optional': True},
+	# optional, for kc: fao56 (the Kc of natural vegetation of each pixel, month by month): the NDVI of each month (its
+	# fraction of ground cover) and the height of the vegetation
+	'ndvi': {'kind': 'raster', 'unit': '1', 'optional': True, 'monthly': True},
+	'canopy_height': {'kind': 'raster', 'unit': 'm', 'optional': True},
 }
 # the biophysical table built by ecoser instead of a file: {cn: 52ic | raster, kc: table of Kc by class, ...}
-BIOPHYSICAL_KEYS = {'cn', 'kc', 'practice', 'formula', 'beta', 'crosswalk'}
+BIOPHYSICAL_KEYS = {'cn', 'kc', 'practice', 'formula', 'beta', 'crosswalk', 'kc_min', 'ke', 'ndvi_soil', 'ndvi_veg',
+                    'u2', 'rhmin', 'rl', 'tmean'}
+KC_NUMBERS = {'kc_min': (0, 0.3), 'ke': (0, 0.2), 'u2': (1, 6), 'rhmin': (20, 80), 'rl': (50, 2000), 'tmean': (-10, 40)}
 CN_SOURCES = ('52ic', 'raster')
 TABLES = {
 	'biophysical': {'arg': 'biophysical_table_path',
@@ -80,7 +86,31 @@ def check(r):
 		if cn not in CN_SOURCES:
 			out.append(f"table biophysical: cn must be one of {', '.join(CN_SOURCES)}, not {cn!r}")
 		if not bio.get('kc'):
-			out.append('table biophysical: kc is required (a table of Kc by class, with its sources)')
+			out.append('table biophysical: kc is required (fao56, or a table of Kc by class with its sources)')
+		if bio.get('kc') == 'fao56':
+			if 'canopy_height' not in inputs or 'ndvi' not in inputs:
+				out.append('kc: fao56 needs the inputs ndvi (monthly) and canopy_height for the Kc of natural '
+				           'vegetation')
+			from .. import kc as kcs
+			for k in ('ndvi_soil', 'ndvi_veg'):
+				try:
+					kcs.ndvi_level(bio.get(k))
+				except (TypeError, ValueError):
+					out.append(f'kc: fao56 needs {k}: an NDVI with its source, or a percentile of the NDVI of the area '
+					           '(e.g. p2 for bare soil, p98 for full cover)')
+			for k, (lo, hi) in KC_NUMBERS.items():
+				if k in bio:
+					try:
+						if not lo <= float(bio[k]) <= hi:
+							raise ValueError
+					except (TypeError, ValueError):
+						out.append(f'table biophysical: {k} must be a number in [{lo}, {hi}]')
+			if ('rl' in bio) != ('tmean' in bio):
+				out.append('table biophysical: rl (leaf resistance, s/m) needs tmean (mean temperature, degC) for Fr')
+			if ('u2' in bio) != ('rhmin' in bio):
+				out.append('table biophysical: give u2 and rhmin together (climate of the mid-season, FAO-56 Eq. 62)')
+		elif any(k in bio for k in ('kc_min', 'ke', 'ndvi_soil', 'ndvi_veg', 'u2', 'rhmin', 'rl', 'tmean')):
+			out.append('table biophysical: kc_min, ke, ndvi_soil, ndvi_veg, u2, rhmin, rl and tmean are for kc: fao56')
 		if cn == '52ic':
 			from .. import cn52ic
 			if bio.get('practice') not in cn52ic.PRACTICES:
@@ -117,7 +147,11 @@ def derive(recipe, paths, folder, log=print):
 	os.makedirs(folder, exist_ok=True)
 	bio = (recipe.get('tables') or {}).get('biophysical')
 	if isinstance(bio, dict):
-		kc = tabs.path_of(bio['kc'])
+		from .. import kc as kcs
+		fao56 = bio['kc'] == 'fao56'
+		climate = {k: float(bio[k]) for k in ('u2', 'rhmin') if k in bio}
+		kc = (kcs.class_table(os.path.join(folder, 'kc_fao56.csv'), cover_rows=True, **climate) if fao56
+		      else tabs.path_of(bio['kc']))
 		lulc, gt, proj, lulc_nd = prep.read_raster(paths['lulc'])
 		lulc = lulc.astype(np.int64)
 		if lulc_nd is not None and lulc_nd != prep.NODATA_INT:
@@ -138,8 +172,8 @@ def derive(recipe, paths, folder, log=print):
 			                                        crosswalk=crosswalk, beta=float(bio.get('beta', 1)))
 		else:
 			name = 'cn' if 'cn' in paths else 'p0'
-			arr, gt2, _, nd = prep.read_raster(paths[name])
-			if arr.shape != lulc.shape or not np.allclose(gt2, gt):
+			arr, gt2, proj2, nd = prep.read_raster(paths[name])
+			if arr.shape != lulc.shape or not _same_grid(gt2, gt, proj2, proj):
 				raise ValueError(f'the input {name} and the LULC are not on the same grid')
 			arr = arr.astype('float64')
 			bad = np.isnan(arr) | ((arr == nd) if nd is not None else False)
@@ -158,12 +192,83 @@ def derive(recipe, paths, folder, log=print):
 			out['biophysical'] = cn52ic.biophysical_from_cn(kc, os.path.join(folder, 'biophysical_cn.csv'), present,
 			                                                origin=origin)
 			log(f'LULC coded as class * 1000 + CN of the input {name} ({len(present)} combinations)')
+		if fao56:
+			codes, out['biophysical'] = _kc_fao56(bio, paths, lulc, codes, out['biophysical'], gt, proj, folder, log)
 		paths['lulc'] = prep.write_raster(os.path.join(folder, 'lulc_cn.tif'), codes, gt, proj, prep.NODATA_INT)
 	params = recipe.get('parameters') or {}
 	if str(params.get('alpha_m', '')).strip().lower() == 'precipitation':
 		out['monthly_alpha'] = alpha_table(paths, folder)
 		log('alpha_m = P(m-1) / P(year) from the mean monthly precipitation over the area')
 	return paths, out
+
+
+def _kc_fao56(bio, paths, lulc, codes, table, gt, proj, folder, log):
+	"""The codes base * 100 + i and the biophysical table for kc: fao56: i = kc.CROP_BIN where the Kc of the class
+	comes from FAO-56 Tables 11-12, and the index of the twelve monthly Kc of the pixel where they come from its cover
+	and height (method cover of tablas/clc_kc.csv), grouped (kc.group_vectors)."""
+	import numpy as np
+	from .. import kc as kcs, prep
+	classes = kcs.classes()
+	valid = codes != prep.NODATA_INT
+	unknown = sorted(set(np.unique(lulc[valid]).tolist()) - set(classes))
+	if unknown:
+		raise ValueError(f'kc: fao56 needs the LULC of CORINE Land Cover (level 3): unknown classes {unknown[:10]}')
+	cover_classes = [c for c, r in classes.items() if r['method'] == 'cover']
+	is_cover = valid & np.isin(lulc, cover_classes)
+	h = _grid(paths['canopy_height'], 'canopy_height', lulc.shape, gt, proj)
+	table_m = month_table(paths, 'ndvi', folder)
+	with open(table_m, newline='', encoding='utf-8') as f:
+		months = {int(r['month']): r['path'] for r in csv.DictReader(f)}
+	ndvi = np.stack([_grid(months[m], f'ndvi (month {m})', lulc.shape, gt, proj) for m in MONTHS])
+	inside = ndvi[:, is_cover]
+	soil = kcs.ndvi_level(bio['ndvi_soil'], inside)
+	veg = kcs.ndvi_level(bio['ndvi_veg'], inside)
+	fc = kcs.fc_from_ndvi(ndvi, soil, veg)
+	kc_min, ke = float(bio.get('kc_min', kcs.KC_MIN)), float(bio.get('ke', kcs.KE))
+	climate = {k: float(bio[k]) for k in ('u2', 'rhmin') if k in bio}
+	fr = kcs.stomatal_factor(float(bio['rl']), climate.get('u2', 2.0), float(bio['tmean'])) if 'rl' in bio else 1.0
+	value = kcs.kc_cover(fc, h, kc_min, ke, fr=fr, **climate)  # (12, rows, cols)
+	missing = is_cover & np.isnan(value).any(axis=0)
+	vectors = np.where(np.isnan(value), np.nan, value)[:, is_cover].T  # (n, 12)
+	filled = kcs.fill_missing(vectors, lulc[is_cover])
+	if missing.any():
+		log(f'{int(missing.sum())} pixels of natural vegetation without NDVI or height in some month: they take the '
+		    'median monthly Kc of their class')
+	base = codes[is_cover].astype(np.int64)
+	index, groups, rmse = kcs.group_vectors(base, filled)
+	out = np.where(valid, codes.astype(np.int64) * 100 + kcs.CROP_BIN, prep.NODATA_INT)
+	out[is_cover] = base * 100 + index
+	out = out.astype(np.int32)
+	if is_cover.any():
+		log(f'monthly Kc of {int(is_cover.sum())} pixels from their cover (NDVI of bare soil {soil:.2f}, of full cover '
+		    f'{veg:.2f}) and height: mean {float(np.mean(filled)):.2f}, grouped into {len(groups)} sets of 12 Kc '
+		    f'(RMSE of the grouping {rmse:.3f}), Fr {fr:.2f}')
+	pairs = {divmod(int(c), 100) for c in np.unique(out) if c != prep.NODATA_INT}
+	source = kcs.cover_source(kc_min, ke, fr, soil, veg, bio, climate)
+	return out, kcs.expand_cover(table, os.path.join(folder, 'biophysical_kc.csv'), pairs, groups, source)
+
+
+def _grid(path, name, shape, gt, proj):
+	"""The raster at PATH as float with NaN on its NoData, checked to be on the grid of the LULC."""
+	import numpy as np
+	from .. import prep
+	arr, gt2, proj2, nd = prep.read_raster(path)
+	if arr.shape != shape or not _same_grid(gt2, gt, proj2, proj):
+		raise ValueError(f'the input {name} and the LULC are not on the same grid')
+	a = arr.astype('float64')
+	if nd is not None:
+		a[a == nd] = np.nan
+	return a
+
+
+def _same_grid(gt1, gt2, proj1, proj2):
+	"""Same geotransform (to a thousandth of a pixel) and same CRS."""
+	import numpy as np
+	from osgeo import osr
+	if not np.allclose(gt1, gt2, rtol=0, atol=abs(gt2[1]) * 1e-3):
+		return False
+	a, b = osr.SpatialReference(wkt=proj1), osr.SpatialReference(wkt=proj2)
+	return bool(a.IsSame(b))
 
 
 def alpha_table(paths, folder):

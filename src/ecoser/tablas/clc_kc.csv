@@ -1,0 +1,45 @@
+clc,clc_name,method,crops,note
+111,continuous urban fabric,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+112,discontinuous urban fabric,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+121,industrial or commercial units,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+122,road and rail networks and associated land,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+123,port areas,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+124,airports,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+131,mineral extraction sites,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+132,dump sites,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+133,construction sites,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+141,green urban areas,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+142,sport and leisure facilities,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+211,non-irrigated arable land,crops,winter_wheat,"dryland cereals, the main crop of non-irrigated arable land in Andalucía"
+212,permanently irrigated land,crops,maize_grain;cotton,irrigated summer crops: equal mean of maize and cotton (assumption: the share of each crop varies by area)
+213,rice fields,crops,rice,
+221,vineyards,crops,grapes_wine,
+222,fruit trees and berry plantations,crops,almonds,"almonds stand for the class (deciduous); irrigated citrus and subtropical fruit trees are evergreen, with Kc 0.65-0.85 all year (Table 12)"
+223,olive groves,crops,olives_spain,"monthly Kc of Spanish olive groves with 60 % cover: most dryland olive groves of Andalucía have 20-40 % cover, so these Kc are high for them (FAO-56 Example 43: Kcb 0.40 at 20 % cover)"
+231,pastures,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+241,annual crops associated with permanent crops,crops,winter_wheat;olives_spain,equal mean of dryland cereals and olives (assumption)
+242,complex cultivation patterns,crops,winter_wheat;olives_spain;almonds,"equal mean of cereals, olives and almonds (assumption: the mosaic varies by area)"
+243,"land principally occupied by agriculture, with significant areas of natural vegetation",cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+244,agro-forestry areas,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+311,broad-leaved forest,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+312,coniferous forest,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+313,mixed forest,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+321,natural grasslands,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+322,moors and heathland,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+323,sclerophyllous vegetation,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+324,transitional woodland-shrub,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+331,"beaches, dunes, sands",cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+332,bare rocks,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+333,sparsely vegetated areas,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+334,burnt areas,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+335,glaciers and perpetual snow,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+411,inland marshes,crops,wetland_tall,"curve of cattails and bulrushes of Florida (growing from November): marshes flooded in winter and dry in summer, as in Doñana, follow another calendar"
+412,peat bogs,crops,wetland_short,
+421,salt marshes,crops,wetland_short,
+422,salines,crops,open_water,
+423,intertidal flats,crops,open_water,
+511,water courses,crops,open_water,
+512,water bodies,crops,open_water,
+521,coastal lagoons,crops,open_water,
+522,estuaries,crops,open_water,
+523,sea and ocean,crops,open_water,

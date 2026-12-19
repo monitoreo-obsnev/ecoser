@@ -285,16 +285,23 @@ def alpha_table(paths, folder):
 
 
 def month_paths(table):
-	"""{month: raster} of the CSV month,path TABLE, its relative paths made absolute against the folder of the table
-	(as InVEST reads them)."""
+	"""{month: raster} of the CSV month,path TABLE (read as tables.read: commas, semicolons or tabs, UTF-8 or cp1252),
+	its relative paths made absolute against the folder of the table (as InVEST reads them). Raises ValueError for a
+	month repeated or not a whole number."""
+	from .. import tables
 	base = os.path.dirname(os.path.abspath(table))
-	with open(table, newline='', encoding='utf-8-sig') as f:
-		rows = list(csv.DictReader(f))
 	out = {}
-	for r in rows:
-		r = {str(k).strip().lower(): v for k, v in r.items()}
+	for i, r in enumerate(tables.read(table), 2):
+		try:
+			m = int(float(r['month']))
+		except KeyError:
+			raise ValueError('it has no column month') from None
+		except ValueError:
+			raise ValueError(f"line {i}: month {r['month']!r} is not a number") from None
+		if m in out:
+			raise ValueError(f'line {i}: month {m} again (each month once)')
 		p = str(r.get('path') or '').strip()
-		out[int(r['month'])] = p if os.path.isabs(p) else os.path.join(base, p)
+		out[m] = p if os.path.isabs(p) else os.path.join(base, p)
 	return out
 
 

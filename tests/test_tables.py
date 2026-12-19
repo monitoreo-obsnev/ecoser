@@ -131,3 +131,49 @@ def test_the_kc_of_the_user_behind_a_built_table(tmp_path):
 	assert cli.warnings(r)[0].startswith('biophysical: kc: no column source nor scope')
 	out = tables.read(cn52ic.biophysical(str(kc), str(tmp_path / 'b.csv'), 'mean', 'exact', codes=[3110]))
 	assert out and out[0]['source'].endswith('Kc: ')  # runs (no KeyError), and says the Kc has no source
+
+
+def test_a_table_of_the_excel_of_spain(tmp_path):
+	"""cp1252, semicolons and decimal commas: read, with notes, instead of an error."""
+	p = tmp_path / 'carbono.csv'
+	p.write_bytes('lucode;c_above;c_below;c_soil;c_dead;nombre\n1;10,5;2;30;0;montaña\n2;5;1,25;20;0;pasto\n'
+	              .encode('cp1252'))
+	info = {}
+	rows = tables.read(str(p), info)
+	assert rows[0]['c_above'] == '10.5' and rows[1]['c_below'] == '1.25' and rows[0]['nombre'] == 'montaña'
+	assert info == {'encoding': 'cp1252', 'delimiter': ';', 'decimal_comma': True}
+	assert tables.check(rows, ['lucode', 'c_above', 'c_below', 'c_soil', 'c_dead']) == []
+	notes = tables.read_notes(info)
+	assert any('cp1252' in n for n in notes) and any('decimal commas' in n for n in notes)
+
+
+def test_commas_inside_quotes_do_not_change_the_separator(tmp_path):
+	p = tmp_path / 't.csv'
+	p.write_text('lucode,"name, long",kc\n1,"a, b",0.5\n2,"c, d",0.7\n', encoding='utf-8')
+	info = {}
+	rows = tables.read(str(p), info)
+	assert info['delimiter'] == ',' and rows[1]['kc'] == '0.7' and rows[0]['name, long'] == 'a, b'
+
+
+def test_codes_of_the_land_cover_without_a_row():
+	rows = [{'lucode': '1'}, {'lucode': '2.0'}, {'lucode': 'x'}]
+	assert tables.missing_codes(rows, [1, 2, 3, 7]) == [3, 7]
+	assert tables.missing_codes(rows, [1, 2]) == []
+
+
+def test_the_run_refuses_codes_without_a_row(tmp_path):
+	np = pytest.importorskip('numpy')
+	gdal = pytest.importorskip('osgeo.gdal')
+	from ecoser import run
+	from ecoser.models import MODELS
+	tif = str(tmp_path / 'lulc.tif')
+	ds = gdal.GetDriverByName('GTiff').Create(tif, 2, 2, 1, gdal.GDT_Int16)
+	ds.GetRasterBand(1).WriteArray(np.array([[1, 2], [3, 255]], dtype='int16'))
+	ds.GetRasterBand(1).SetNoDataValue(255)
+	ds = None
+	table = tmp_path / 'pools.csv'
+	table.write_text('lucode,c_above,c_below,c_soil,c_dead\n1,1,1,1,0\n2,1,1,1,0\n', encoding='utf-8')
+	with pytest.raises(ValueError, match='codes 3 without a row lucode'):
+		run.check_codes(MODELS['carbon'], {'lulc_bas': tif}, {'carbon_pools': str(table)})
+	table.write_text('lucode,c_above,c_below,c_soil,c_dead\n1,1,1,1,0\n2,1,1,1,0\n3,1,1,1,0\n', encoding='utf-8')
+	run.check_codes(MODELS['carbon'], {'lulc_bas': tif}, {'carbon_pools': str(table)})

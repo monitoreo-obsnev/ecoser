@@ -11,7 +11,10 @@ paths are absolute or relative to the folder of the file.
 """
 
 import json
+import ntpath
 import os
+import posixpath
+import re
 
 from .models import MODELS
 
@@ -71,14 +74,28 @@ def read(path=None, text=None):
 
 def _path(v, base, is_file=False):
 	"""V with a path relative to BASE made absolute, as natcap.invest.datastack does (when it exists there, or always
-	if IS_FILE: the arg of a file)."""
-	if not isinstance(v, str) or not v or base is None:
+	if IS_FILE: the arg of a file). A path of another system (C:\\data\\lulc.tif on macOS or Linux, /Users/... on
+	Windows) that does not exist here is looked for by its name in BASE, else kept as its name alone (to upload)."""
+	if not isinstance(v, str) or not v:
+		return v
+	if is_file and _foreign(v):
+		name = ntpath.basename(v) if ntpath.isabs(v) and not v.startswith('/') else posixpath.basename(v)
+		if base is not None and os.path.exists(os.path.join(base, name)):
+			return os.path.join(base, name)
+		return name
+	if base is None:
 		return v
 	p = os.path.expandvars(os.path.expanduser(os.path.normpath(v)))
 	if os.path.isabs(p):
 		return p
 	q = os.path.abspath(os.path.join(base, p))
 	return q if is_file or os.path.exists(q) else v
+
+
+def _foreign(v):
+	"""Whether V is an absolute path of another operating system than this one."""
+	windows = bool(re.match(r'^[A-Za-z]:[\\/]', v)) or v.startswith('\\\\')
+	return windows != (os.name == 'nt') and (windows or v.startswith('/'))
 
 
 def _true(v):
@@ -108,8 +125,11 @@ def to_recipe(model, args, name=None):
 		if args.get(spec['arg']) not in (None, ''):
 			v = args[spec['arg']]
 			if isinstance(v, str) and 'options' not in spec:
+				t = v.strip()
+				if re.fullmatch(r'-?\d+,\d+', t):  # a decimal comma (the Workbench in Spanish)
+					t = t.replace(',', '.')
 				try:
-					v = float(v) if any(c in v for c in '.eE') else int(v)
+					v = float(t) if any(c in t for c in '.eE') else int(t)
 				except ValueError:
 					pass  # e.g. alpha_m: 1/12
 			r['parameters'][k] = v

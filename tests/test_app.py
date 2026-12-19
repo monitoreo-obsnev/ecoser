@@ -317,3 +317,13 @@ def test_a_local_monthly_table(tmp_path):
 	                                      'p12.tif']
 	t.write_text('month,path\n1,p01.tif\n')
 	assert swy.month_problems(str(t)) == [f'{t}: it needs the months 1 to 12, once each']
+
+
+def test_a_monthly_table_with_a_month_twice_or_of_the_excel_of_spain(tmp_path):
+	from ecoser.models.seasonal_water_yield import month_paths, month_problems
+	t = tmp_path / 'p.csv'
+	t.write_text('month,path\n' + ''.join(f'{m},p{m}.tif\n' for m in range(1, 12)) + '11,again.tif\n', encoding='utf-8')
+	assert any('month 11 again' in p for p in month_problems(str(t)))
+	t.write_bytes(('Month;Path\n' + ''.join(f'{m};lluvia_{m}_año.tif\n' for m in range(1, 13))).encode('cp1252'))
+	months = month_paths(str(t))
+	assert sorted(months) == list(range(1, 13)) and months[3] == str(tmp_path / 'lluvia_3_año.tif')

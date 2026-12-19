@@ -61,6 +61,22 @@ def invest_tables(r, folder, built=None, log=None):
 	return out
 
 
+def check_codes(m, paths, tabs):
+	"""Raise ValueError if a code of a land cover of PATHS (the categorical rasters of the model M) has no row lucode in
+	a table TABS of M with that column: InVEST would fail late, or leave those pixels without a value."""
+	lulcs = [paths[k] for k, s in m.INPUTS.items() if s.get('categorical') and paths.get(k) and _is_raster(paths[k])]
+	for name, spec in m.TABLES.items():
+		if 'lucode' not in spec.get('columns', []) or spec.get('passthrough') or name not in tabs:
+			continue
+		rows = tables.read(tabs[name])
+		for lulc in lulcs:
+			missing = tables.missing_codes(rows, tables.raster_codes(lulc))
+			if missing:
+				raise ValueError(f"{name}: the land cover {os.path.basename(lulc)} has the codes "
+				                 f"{', '.join(map(str, missing[:20]))}{', ...' if len(missing) > 20 else ''} without a "
+				                 'row lucode: add them to the table, or reclassify the land cover')
+
+
 def run(recipe, workspace, update=True, log=print):
 	"""Run RECIPE (a YAML path or a dictionary) in WORKSPACE, first installing the latest release of monitoreo if
 	UPDATE (see update.py). Returns the file registry of InVEST."""
@@ -89,6 +105,7 @@ def run(recipe, workspace, update=True, log=print):
 	for w in cli.warnings(r, built_only=True):  # the Kc of the user behind a built table
 		keep(f'warning: {w}')
 	tabs = invest_tables(r, os.path.join(workspace, 'inputs'), built, keep)
+	check_codes(m, paths, tabs)
 	args = m.args(r, paths, tabs, workspace)
 	model = importlib.import_module(m.MODULE)
 	problems = model.validate(args)

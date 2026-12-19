@@ -145,3 +145,22 @@ def test_the_grid_needs_metres_and_an_epsg_code(tmp_path):
 	assert invest_params._grid(p) is None
 	assert invest_params._grid(_lulc(tmp_path / 'ft.tif', epsg=2236)) is None  # US survey feet
 	assert invest_params._grid(_lulc(tmp_path / 'm.tif')) == ('EPSG:25830', 30)
+
+
+def test_paths_of_another_system_and_decimal_commas(tmp_path):
+	"""A parameter set of Windows on macOS or Linux (or the reverse): the files by their names, found next to the
+	parameter set if they are there; a decimal comma of the Workbench in Spanish read as a point."""
+	import json
+	import os
+	if os.name == 'nt':
+		pytest.skip('the paths of Windows are those of this system')
+	(tmp_path / 'lulc.tif').write_bytes(b'')
+	p = tmp_path / 'awy.invest.json'
+	p.write_text(json.dumps({'model_id': 'annual_water_yield', 'args': {
+		'lulc_path': 'C:\\data\\lulc.tif', 'biophysical_table_path': 'D:/tablas/bio.csv', 'seasonality_constant': '5,5'}}),
+		encoding='utf-8')
+	model, args = invest_params.read(str(p))
+	assert args['lulc_path'] == str(tmp_path / 'lulc.tif') and args['biophysical_table_path'] == 'bio.csv'
+	r, notes = invest_params.to_recipe(model, args, 'awy')
+	assert r['parameters']['seasonality_constant'] == 5.5
+	assert any('files not found' in n and 'bio.csv' in n and 'D:' not in n for n in notes)

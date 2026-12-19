@@ -1,8 +1,8 @@
 """ecoser always downloads with the latest release of monitoreo: this module compares the installed version of the
 package with that of the latest release on GitHub and, when asked, installs it (pip, from the tag). The tag of a release
 is the version of the QGIS plugin (v0.3.112), not that of the package (0.3.122), so the version of the package comes
-from the pyproject.toml of the tag. The app calls it at every start,
-as the updater of borreguil-detector does with its own code; without a connection it keeps the installed version."""
+from the pyproject.toml of the tag. run.run calls it before every download (the app too, through run.run); without a
+connection it keeps the installed version."""
 
 import json
 import re
@@ -62,6 +62,7 @@ def ensure_latest(install=True, log=print):
 		return current
 	log(f'monitoreo {current or "(none)"} -> {newest} ({tag})')
 	if install:
-		subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', '--upgrade', f'monitoreo @ git+{REPO}@{tag}'],
-		               check=True)
+		# the zip of the tag, not git+: an installed app has no git (macOS would ask for the developer tools)
+		subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', '--upgrade',
+		                f'monitoreo @ {REPO}/archive/refs/tags/{tag}.zip'], check=True)
 	return newest

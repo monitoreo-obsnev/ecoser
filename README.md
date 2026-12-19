@@ -5,8 +5,7 @@
 *Servicios ecosistémicos con los modelos InVEST® de la Natural Capital Alliance, alimentados por MonitorEO*
 · *[English below](#english)*
 
-**Estado: esqueleto (0.0.1).** Todavía no hay tablas de parámetros validadas ni app de escritorio: ver
-[Plan](#plan). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
+**Estado: esqueleto (0.0.1).** Todavía no hay tablas de parámetros validadas: ver [Plan](#plan). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 ecoser prepara las entradas de algunos modelos de [InVEST](https://naturalcapitalalliance.stanford.edu/software/invest)
 con los datos que [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) descarga de Google Earth Engine y con
@@ -31,7 +30,7 @@ comandos.
   caudales punta, casi siempre mayor que 1): eso **sobrestima la escorrentía rápida y subestima la recarga**, y se puede
   corregir con `beta:` (el βm de la región, con su fuente). También acepta una rejilla
   de CN o de P0 (`cn: raster` con la entrada `cn` o `p0`). Con `alpha_m: precipitation` calcula
-  alpha_m = P(m−1)/P(anual) con la precipitación mensual de la receta (`recipes/andalucia_swy_52ic.yaml`).
+  alpha_m = P(m−1)/P(anual) con la precipitación mensual de la receta (`src/ecoser/recipes/andalucia_swy_52ic.yaml`).
 - **Kc de FAO-56** (Seasonal Water Yield): con `kc: fao56`, los cultivos de CORINE toman la curva de Kc de FAO-56
   (Tablas 11 y 12, fases y siembras mediterráneas; olivar con los Kc mensuales medidos en España) y la vegetación
   natural, el Kc mensual de cada píxel a partir de su fracción de cubierta (NDVI de cada mes) y su altura (FAO-56,
@@ -43,10 +42,10 @@ comandos.
 ```bash
 micromamba env create -f environment.yml && micromamba activate ecoser
 pip install -e .                            
-ecoser check recipes/andalucia_awy.yaml     # receta y tablas, sin Earth Engine
-ecoser plan recipes/andalucia_awy.yaml      # la receta de monitoreo que descargaría las entradas
-ecoser run recipes/andalucia_awy.yaml salida/
-ecoser run --no-update recipes/andalucia_swy.yaml salida_swy/   # sin instalar otra versión de monitoreo
+ecoser check src/ecoser/recipes/andalucia_awy.yaml     # receta y tablas, sin Earth Engine
+ecoser plan src/ecoser/recipes/andalucia_awy.yaml      # la receta de monitoreo que descargaría las entradas
+ecoser run src/ecoser/recipes/andalucia_awy.yaml salida/
+ecoser run --no-update src/ecoser/recipes/andalucia_swy.yaml salida_swy/   # sin instalar otra versión de monitoreo
 ```
 
 Earth Engine calcula con el proyecto de la receta (`project:`) o de `EE_PROJECT`. Sin ninguno de los dos, calcula con la
@@ -55,12 +54,45 @@ la añade a `monitoreo.services.APPS`), con sus
 [condiciones de uso](https://github.com/monitoreo-obsnev/monitoreo/wiki/Conceptos#condiciones-de-uso-de-la-cuenta-compartida)
 y su cuota de research EECUs por usuario.
 
+## App de escritorio
+
+La app (en inglés) abre ecoser en su propia ventana (pywebview con Streamlit, como
+[borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector)), sin línea de comandos:
+
+- **Proyectos**: una receta, sus ficheros y sus ejecuciones, en `~/ecoser/projects/` (`ECOSER_DATA_DIR`).
+- **Receta**: un formulario en el que cada entrada (raster o vector) y cada tabla CSV del modelo sale de una fuente de
+  ecoser (las de las recetas de ejemplo), de una variable del catálogo de MonitorEO, de cualquier dataset de Earth
+  Engine o de un fichero propio subido a la app; los parámetros del modelo, con su explicación; y el YAML, editable.
+  Las comprobaciones son las de `ecoser check`.
+- **Ejecutar**: en otro proceso (se puede cancelar), con el registro en directo. Antes avisa de si calcula en Earth
+  Engine y con qué proyecto: la cuenta compartida de MonitorEO (por defecto) o el proyecto propio.
+- **Resultados**: vista previa y resumen de cada raster, tablas de los vectores por cuenca o polígono, y un zip de la
+  ejecución (receta, registro, entradas y salidas de InVEST, versiones en `ecoser_run.json`).
+- Al abrirse busca una versión nueva de ecoser (su última *release*) y la instala si pasa el autodiagnóstico; antes
+  de cada descarga, instala la última versión de `monitoreo`.
+
+Instalación, sin permisos de administrador (Python y librerías en `~/ecoser`, unos 2 GB):
+
+```bash
+# macOS y Linux, en la Terminal
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/monitoreo-obsnev/ecoser/main/installer/unix/install.sh)"
+```
+
+```bat
+rem Windows, en el Símbolo del sistema
+curl -fsSLo "%TEMP%\install-ecoser.bat" https://raw.githubusercontent.com/monitoreo-obsnev/ecoser/main/installer/windows/install.bat && "%TEMP%\install-ecoser.bat"
+```
+
+Desde una copia del repositorio: `pip install -e .` en el entorno de `environment.yml` y `ecoser-app` (o
+`ecoser-app --browser`). Una versión nueva de la app se publica con una *release* de ecoser (etiqueta `v<versión>`).
+
 ## Plan
 
 Ver la propuesta de implementación del proyecto. Fases: F0, exportación categórica de capas externas en `monitoreo`
 (hecha: `categorical: true`, desde monitoreo v0.3.114); F1, este esqueleto; F2, Carbon;
 F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA); F4, Crop Production;
-F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector).
+F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector) (hecha:
+ver [App de escritorio](#app-de-escritorio)).
 
 ## Licencia y marca
 
@@ -89,6 +121,25 @@ With `kc: fao56`, the crops of CORINE take the Kc curves of FAO-56 (Tables 11 an
 groves with the monthly Kc measured in Spain) and natural vegetation the Kc of each pixel from its ground cover and
 height (FAO-56 chapter 9, Eq. 98–101; inputs `ndvi`, monthly, and `canopy_height`), optionally adjusted to the
 climate (`u2`, `rhmin`) and to stomatal control (`rl`, `tmean`).
+
+**Desktop app.** `ecoser-app` opens ecoser in a window of its own (pywebview and Streamlit, like borreguil-detector):
+projects in `~/ecoser`; a form where every input (raster or vector) and every CSV table of the model comes from a
+source of ecoser, a variable of the MonitorEO catalog, any Earth Engine dataset or a file uploaded by the user, with
+the parameters of the model explained and the YAML editable; runs in another process with a live log, saying first
+whether and with which project it computes in Earth Engine; results with a preview and summary of each raster, the
+tables of the vectors and a zip of the run. At start it installs the latest release of ecoser if it passes the
+self-test. Installers without administrator rights (Python and libraries in `~/ecoser`, about 2 GB):
+
+```bash
+# macOS and Linux, in the Terminal
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/monitoreo-obsnev/ecoser/main/installer/unix/install.sh)"
+```
+
+```bat
+rem Windows, in the Command Prompt
+curl -fsSLo "%TEMP%\install-ecoser.bat" https://raw.githubusercontent.com/monitoreo-obsnev/ecoser/main/installer/windows/install.bat && "%TEMP%\install-ecoser.bat"
+```
+
 Status: skeleton (0.0.1). Documentation (in English):
 the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 

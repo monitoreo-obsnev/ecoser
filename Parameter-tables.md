@@ -17,11 +17,25 @@ the header: **there are no default values without a source**. ecoser passes to I
 | `awy_biophysical_plantilla.csv` | Annual Water Yield | Mean annual Kc (FAO-56, Allen et al. 1998); root depth by biome (Schenk & Jackson 2002) |
 | `carbon_pools_plantilla.csv` | Carbon | ESA CCI Biomass by stratum (Santoro et al. 2021); IPCC 2019 root:shoot ratios; SoilGrids 2.0 `ocs` (Poggio et al. 2021) |
 | `crop_landcover_plantilla.csv` | Crop Production | Legend of EUCROPMAP (d'Andrimont et al. 2021) or SIGPAC → crop names of InVEST |
+| `swy_kc_clc_plantilla.csv` | Seasonal Water Yield | Monthly Kc by class of CORINE (FAO-56, without water stress), for the table that ecoser builds with `cn: 52ic` or `cn: raster` |
+
+Tables from official sources, shipped with ecoser:
+
+| Table | What it is |
+|---|---|
+| `norma_52ic_tabla23.csv` | Table 2.3 of the Instrucción 5.2-IC (Orden FOM/298/2016, BOE-A-2016-2405, pp. 18906–18910): initial runoff threshold P0i (mm) by land use (CLC2000 for Spain, level 5), practice, slope and soil group A–D. 176 rows checked against the BOE; a test keeps their hash. |
+| `clc_52ic.csv` | Crosswalk of the 44 classes of CORINE level 3 to one land use of Table 2.3, with notes (see [Models](Models#curve-numbers-of-the-spanish-norm-52-ic)). |
 
 Published tables are listed in `tablas.json` with their SHA-256; `ecoser tables` checks them, so that a result can
 name the exact table it used.
 
 ## References
+
+- Ministerio de Fomento (2016). Orden FOM/298/2016, de 15 de febrero, por la que se aprueba la norma 5.2-IC drenaje
+  superficial de la Instrucción de Carreteras. *Boletín Oficial del Estado*, 60, 18882–19023.
+  https://www.boe.es/eli/es/o/2016/02/15/fom298
+- Témez, J. R. (1987). *Cálculo hidrometeorológico de caudales máximos en pequeñas cuencas naturales*. MOPU, Dirección
+  General de Carreteras.
 
 - Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). *Crop evapotranspiration* (FAO Irrigation and Drainage
   Paper 56). FAO.

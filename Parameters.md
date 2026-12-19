@@ -4,7 +4,8 @@ What every parameter of a recipe is, its unit, how to set it and where its value
 ecoser: **no value without a source**. A parameter that cannot be measured is calibrated against observations, and
 then reported as calibrated, with how.
 
-In the app, each parameter has this explanation in its help (the ⓘ next to it).
+In the app, each parameter of a model has a short explanation in its help (the ⓘ next to it). The options of the
+tables that ecoser builds (`practice`, `formula`, `beta`, `ndvi_soil`, `u2`…) are set in the tab *Recipe (YAML)*.
 
 ## Parameters of the models
 
@@ -21,7 +22,7 @@ All are required: ecoser has no default.
 | Parameter | Unit | What it is | How to set it |
 |---|---|---|---|
 | `threshold_flow_accumulation` | 1 (pixels) | How many pixels must drain into a pixel for it to be a stream. Streams take no recharge and end the flow paths of the baseflow. | The value that reproduces the mapped streams (e.g. the network of the hydrographic confederation) at the pixel of the recipe: 1000 pixels of 100 m is 10 km². |
-| `alpha_m` | 1 | The share of the annual recharge that becomes baseflow in each month. `1/12` spreads it evenly; `precipitation` uses P(m−1) / P(year) (see [Methods](Methods#33-monthly-alpha)). | `1/12` is the starting value of the user guide; `precipitation` for strongly seasonal rain without snow. |
+| `alpha_m` | 1 | The share of the annual recharge from upslope that is available in month m, for evapotranspiration downslope: AET = min(PET, P − QF + α_m β_i L_upslope). It does not split the baseflow into months. `1/12` spreads it evenly; `precipitation` uses P(m−1) / P(year) (see [Methods](Methods#33-monthly-alpha)). | `1/12` is the starting value of the user guide; `precipitation` for strongly seasonal rain without snow. |
 | `beta_i` | 1 (0–1) | The share of the water that arrives from upslope (the upslope subsidy) that is available for evapotranspiration downslope. | Starting value 1 (user guide); calibrate it against the baseflow index of gauges. |
 | `gamma` | 1 (0–1) | The share of the recharge of a pixel available to the pixels downslope. | Starting value 1 (user guide); calibrate it. |
 | `flow_dir_algorithm` | – | `D8` routes all the water of a pixel to one neighbour; `MFD` (multiple flow direction) shares it among the lower neighbours by slope. | `MFD` on hillslopes; `D8` for comparison with older runs. |

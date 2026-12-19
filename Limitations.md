@@ -26,7 +26,8 @@ These come from the models of InVEST themselves (see their user guide) and from 
   absorbs every other error.
 
 **Seasonal Water Yield**
-- The monthly baseflow is the annual baseflow divided evenly among the months: only quickflow has a monthly pattern.
+- Baseflow is only annual (B): quickflow and evapotranspiration have a monthly pattern, baseflow has none. A monthly
+  baseflow derived from it (e.g. B/12) says nothing about the months.
 - No snow: where snow stores the winter water (Sierra Nevada above ~2000 m), recharge and baseflow are in the wrong
   months. Leave such watersheds out of the calibration.
 - The routing needs **whole watersheds**: an area that cuts a basin misses the water from upstream.
@@ -61,6 +62,17 @@ These come from the models of InVEST themselves (see their user guide) and from 
 - **Area of a region of MonitorEO.** When the area is a region and not a vector file, inputs cover its rectangle and the
   totals of InVEST include the pixels around it.
 - **Licences.** Each dataset keeps its own; the crop data of InVEST have to be checked before they are redistributed.
+
+## Limitations of the app
+
+- One run at a time (the quota of the shared account of Earth Engine belongs to everyone).
+- The form writes the recipe again and drops its comments (the text before is kept in `recipe.yaml.bak`); the YAML
+  tab keeps them.
+- The form does not convert units, and cannot know the unit of any Earth Engine dataset: it warns, the user checks.
+- A `project:` written in the recipe is not used by the app: it computes with the account chosen in the sidebar (and
+  says so before the run).
+- The preview of a raster is a picture of its values stretched between percentiles, for a first look; open the
+  GeoTIFF in a GIS to analyse it.
 
 ## What "valid" will mean
 

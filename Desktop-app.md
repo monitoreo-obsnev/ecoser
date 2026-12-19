@@ -2,7 +2,7 @@
 
 The app opens ecoser in a window of its own (pywebview, with the web engine of the system, and Streamlit), like the
 other apps of the team (borreguil-detector). It needs no command line, and it does exactly what the command line does:
-the same recipe, checks and run.
+the same recipe, checks and run (only the Earth Engine account is chosen in the app, see Run).
 
 ## Install
 
@@ -46,7 +46,8 @@ the repository: `pip install -e .` in the environment of `environment.yml`, and 
    shows and edits the same recipe. The panel *Check* lists every problem, with the checks of `ecoser check`, and what
    MonitorEO will download.
 3. **Run.** It says first whether the run computes in Google Earth Engine and with which project: the **shared account
-   of MonitorEO** (by default; its quota belongs to everyone) or **your project** (sidebar). The run goes in another
+   of MonitorEO** (by default; its quota belongs to everyone) or **your project** (sidebar). The account of the
+   sidebar wins over a `project:` written in the recipe, and the app warns when they differ. The run goes in another
    process, with its log live; it can be cancelled. One run at a time.
 4. **Results.** For each run: a preview of each raster (colours between its 2nd and 98th percentiles, NoData
    transparent) with its summary (pixels, minimum, mean, maximum, sum), the attribute tables of the vectors (results by
@@ -60,5 +61,5 @@ Read [Limitations](Limitations) before using a result.
 
 - The messages of the app go to `~/ecoser/output.log` when it is opened from its icon.
 - `python -m ecoser.app.launcher --selftest` (with the Python of `~/ecoser/env`) checks that every library works.
-- A blank window on macOS: update macOS (Safari 16.4 or later), or open `http://localhost:8601` in Chrome or Firefox
-  while the app is open.
+- A blank window on macOS: update macOS (Safari 16.4 or later), or, while the app is open, open in Chrome or Firefox
+  the address that the window gives (usually `http://localhost:8601`).

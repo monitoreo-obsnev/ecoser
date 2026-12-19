@@ -110,8 +110,8 @@ only) gave, against the WorldCover test
 with CN of TR-55: mean CN 64.5 vs 67.4, quickflow 30 vs 35 mm/year, baseflow 70 vs 48 mm/year (monthly alpha moves
 recharge to the rainy months). These are checks of the pipeline, not results.
 
-How to read it: like Annual Water Yield, a model of catchments. Its monthly baseflow is the annual baseflow divided
-evenly among the months, so only the quickflow has a monthly pattern. The area must hold whole watersheds, because the
+How to read it: like Annual Water Yield, a model of catchments. Baseflow is only annual (B): only quickflow and
+evapotranspiration have a monthly pattern. The area must hold whole watersheds, because the
 routing needs every pixel upstream. Calibrate the parameters against gauged baseflow (e.g. the baseflow index of the
 ROEA gauges) with a leave-one-watershed-out cross-validation: with few gauges and four parameters, overfitting is
 likely.

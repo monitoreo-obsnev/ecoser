@@ -19,8 +19,8 @@ raster in the same projection; ecoser asks for a projected CRS in metres (e.g. E
   last day of the month): with `metric: sum, temporal: annual, interannual: mean`, the mean total of each month over the
   period.
 
-Earth Engine computes with the project of the recipe (or of the user in the app) or, without one, with the shared
-account of MonitorEO. A recipe of local files alone does not use Earth Engine.
+On the command line, Earth Engine computes with the project of the recipe (or `EE_PROJECT`) or, without one, with the
+shared account of MonitorEO. In the app, with the account chosen in its sidebar. A recipe of local files alone does not use Earth Engine.
 
 ## 2. Local preparation
 
@@ -65,19 +65,21 @@ over each month. A class with several crops (e.g. 212, maize and cotton) takes t
   footnote 24): 0.50, 0.50, 0.65, 0.60, 0.55, 0.50, 0.45, 0.45, 0.55, 0.60, 0.65, 0.50 (January to December).
 - Open water: 1.05.
 - **Climate.** Table 12 holds for a subhumid climate (RHmin ≈ 45 %, u2 ≈ 2 m s⁻¹). With `u2` and `rhmin`, Kc mid and
-  Kc end above 0.45 are adjusted with FAO-56 Eq. 62 and 65: Kc + [0.04 (u2 − 2) − 0.004 (RHmin − 45)] (h/3)^0.3.
+  Kc end above 0.45 are adjusted with FAO-56 Eq. 62 and 65: Kc + [0.04 (u2 − 2) − 0.004 (RHmin − 45)] (h/3)^0.3,
+  with u2 and RHmin within the ranges of validity of the equation (1–6 m s⁻¹, 20–80 %).
 
 **Cover** (urban and other artificial land with vegetation, forests, shrubs, grasslands, sparse vegetation, burnt
 areas, agroforestry). The Kc of each **pixel** from its fraction of ground cover fc and its height h (FAO-56 chapter 9):
 
     Kcb full = min(1.0 + 0.1 h, 1.20) + [0.04 (u2 − 2) − 0.004 (RHmin − 45)] (h / 3)^0.3        Eq. 100–101
-    Kcb      = Kc min + (Kcb full − Kc min) · min(1, 2 fc, fc^(1 / (1 + h)))                    Eq. 98
-    Kc       = Fr · Kcb + Ke
+    Kcb      = Kc min + (Fr · Kcb full − Kc min) · min(1, 2 fc, fc^(1 / (1 + h)))               Eq. 98, 102
+    Kc       = Kcb + Ke
 
 - **fc from NDVI** of each month (input `ndvi`, monthly): fc = ((NDVI − NDVI soil) / (NDVI veg − NDVI soil))², clipped
   to 0–1 (Carlson & Ripley 1997). NDVI soil and NDVI veg are numbers with a source, or percentiles `pNN` of the
-  positive NDVI of the pixels of this method in the area (all months), as the minimum and maximum of Gutman and Ignatov
-  (1998); the example recipe uses p2 and p98. So Kc changes from month to month: green grasslands in spring, dry in
+  positive NDVI of the pixels of this method in the area (all months), analogous to the NDVI of bare soil and of
+  dense vegetation of Gutman and Ignatov (1998), who took fixed global values and a linear relation; the example
+  recipe uses p2 and p98. So Kc changes from month to month: green grasslands in spring, dry in
   summer, deciduous trees without leaves in winter.
 - **h** from the input `canopy_height` (m), the same every month.
 - Kc min = 0.15 (bare soil; FAO-56 gives 0.15–0.20), Ke = 0.05 (soil evaporation; FAO-56: Kc mid = Kcb mid + 0.05 to

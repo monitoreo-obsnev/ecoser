@@ -3,6 +3,7 @@ ecoser update. Everything it does works without AI."""
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__, fetch, recipe as recipes, tables
@@ -64,7 +65,28 @@ def problems(r):
 			out += [f'{name}: {x}' for x in _check_built(t)]
 			continue
 		p = tables.path_of(t)
-		out += [f'{name}: {x}' for x in tables.check(tables.read(p), spec['columns'], strict=tables.is_ecoser(p))]
+		rows = tables.read(p)
+		out += [f'{name}: {x}' for x in tables.check(rows, spec['columns'], strict=tables.is_ecoser(p))]
+		if 'lucode' in spec['columns'] and not spec.get('passthrough'):
+			out += [f'{name}: {x}' for x in _codes(r, MODELS[r['model']], rows)]
+	return out
+
+
+def _codes(r, m, rows):
+	"""The codes of the local land cover rasters of the recipe R without a row lucode in ROWS (those of Earth Engine
+	are checked when the run has them)."""
+	out = []
+	for k, spec in m.INPUTS.items():
+		f = ((r.get('inputs') or {}).get(k) or {}).get('file')
+		if not (spec.get('categorical') and f and str(f).lower().endswith(('.tif', '.tiff')) and os.path.exists(f)):
+			continue
+		try:
+			missing = tables.missing_codes(rows, tables.raster_codes(f))
+		except Exception:  # noqa: BLE001 (a raster GDAL cannot read: the run says it)
+			continue
+		if missing:
+			out.append(f"the land cover {os.path.basename(f)} has codes without a row lucode: "
+			           f"{', '.join(map(str, missing[:20]))}")
 	return out
 
 
@@ -81,7 +103,9 @@ def warnings(r, built_only=False):
 		elif not isinstance(t, str) or spec.get('passthrough') or built_only:
 			continue
 		try:
-			out += [f'{name}: {x}' for x in tables.warnings(tables.read(tables.path_of(t)))]
+			info = {}
+			rows = tables.read(tables.path_of(t), info)
+			out += [f'{name}: {x}' for x in tables.warnings(rows) + tables.read_notes(info)]
 		except (OSError, ValueError):
 			pass  # problems says it
 	return out

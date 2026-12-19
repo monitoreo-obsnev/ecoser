@@ -5,6 +5,8 @@
 *Servicios ecosistémicos con los modelos InVEST® de la Natural Capital Alliance, alimentados por MonitorEO*
 · *[English below](#english)*
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25419691.svg)](https://doi.org/10.5281/zenodo.25419691)
+
 **Estado: primera versión (0.1.0), para ensayo.** Los valores de las tablas de parámetros tienen fuente, pero no se han calibrado ni validado en Andalucía: ver [Plan](#plan) y [Limitations](https://github.com/monitoreo-obsnev/ecoser/wiki/Limitations). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 ecoser prepara las entradas de algunos modelos de [InVEST](https://naturalcapitalalliance.stanford.edu/software/invest)
@@ -108,8 +110,8 @@ ver [App de escritorio](#app-de-escritorio)).
 ## Cómo citarlo
 
 Javier Martínez-López y Domingo Alcaraz-Segura (Universidad de Granada). GitHub lo cita desde *Cite this repository*
-(`CITATION.cff`); Zenodo archiva cada *release* con su propio DOI (`.zenodo.json`). El DOI que conviene citar, el de
-todas las versiones, se añadirá aquí cuando Zenodo archive la primera.
+(`CITATION.cff`); Zenodo archiva cada *release* con su propio DOI (`.zenodo.json`). Cita el DOI de todas las versiones,
+[10.5281/zenodo.25419691](https://doi.org/10.5281/zenodo.25419691), o el de la versión que hayas usado.
 
 ## Licencia y marca
 
@@ -177,8 +179,8 @@ its quota of research EECUs per user.
 - Desktop app with installers for Windows, macOS and Linux, and updates from the releases of ecoser.
 
 **How to cite.** Javier Martínez-López and Domingo Alcaraz-Segura (Universidad de Granada). GitHub cites it from
-*Cite this repository* (`CITATION.cff`); Zenodo archives each release with a DOI of its own (`.zenodo.json`). The DOI
-to cite, that of all the versions, will be added here once Zenodo archives the first one.
+*Cite this repository* (`CITATION.cff`); Zenodo archives each release with a DOI of its own (`.zenodo.json`). Cite the DOI
+of all the versions, [10.5281/zenodo.25419691](https://doi.org/10.5281/zenodo.25419691), or that of the version you used.
 
 GPL-3.0-or-later. InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed
 by the Natural Capital Alliance or Stanford University.

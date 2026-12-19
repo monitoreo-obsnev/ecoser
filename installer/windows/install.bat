@@ -31,14 +31,15 @@ if not exist "%DIR%" mkdir "%DIR%"
 powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*ecoser.app.launcher*' }) { exit 1 }" || goto :open
 
 set "REF=%ECOSER_REF%"
-rem the latest release from the address that github.com/.../releases/latest redirects to (no limit of the API)
-if "%REF%"=="" for /f "usebackq delims=" %%u in (`curl -fsSLI -o nul -w "%%{url_effective}" "https://github.com/%GH%/releases/latest"`) do set "LATEST=%%u"
-if "%REF%"=="" if not "%LATEST%"=="" for %%t in (%LATEST:/= %) do set "LAST=%%t"
-if "%REF%"=="" if /i not "%LAST%"=="releases" if not "%LAST%"=="" set "REF=%LAST%"
-if "%REF%"=="" (
-  echo ecoser has no release yet, or GitHub could not be reached: installing its branch main.
-  set "REF=main"
-)
+if not "%REF%"=="" goto :ref
+rem the latest release from the address that releases/latest redirects to (no limit of the API of GitHub): its
+rem last part is the tag, or "releases" when there is none
+for /f "usebackq delims=" %%u in (`curl -fsSLI -o nul -w "%%{url_effective}" "https://github.com/%GH%/releases/latest"`) do set "REF=%%~nxu"
+if /i "%REF%"=="releases" set "REF="
+if not "%REF%"=="" goto :ref
+echo ecoser has no release yet, or GitHub could not be reached: installing its branch main.
+set "REF=main"
+:ref
 echo ecoser: %REF%
 curl -fsL -o "%DIR%\environment.yml" "https://raw.githubusercontent.com/%GH%/%REF%/environment.yml" || goto :fail
 

@@ -130,7 +130,11 @@ def test_monitoreo_too_old(monkeypatch):
 
 def test_the_suggested_grid():
 	assert study.suggest_crs([-3.6, 36.9, -2.6, 37.3]) == 'EPSG:25830'  # Granada: UTM 30N of ETRS89
-	assert study.suggest_crs([-16.8, 28.0, -16.1, 28.6]) == 'EPSG:32628'  # Tenerife: outside ETRS89
+	assert study.suggest_crs([-16.8, 28.0, -16.1, 28.6]) == 'EPSG:4083'  # Tenerife: REGCAN95 / UTM 28N
+	assert study.suggest_crs([-7.5, 36.0, -1.6, 38.7]) == 'EPSG:25830'  # Andalucía: less than 6° wide
+	assert study.suggest_crs([-9.3, 36.0, 3.3, 43.8]) == 'EPSG:3035'  # Spain: wider than a UTM zone, LAEA Europe
+	assert study.suggest_crs([-110.0, 35.0, -100.0, 45.0]) == 'EPSG:32613'  # wide, but not Europe: UTM
+	assert study.suggest_crs([-20.0, 14.0, -11.0, 17.0]) == 'EPSG:32628'  # Senegal: not Europe
 	assert study.suggest_crs([-60.1, -3.2, -59.9, -3.0]) == 'EPSG:32721'  # Manaus: south
 	assert study.suggest_crs([-122.5, 37.6, -122.3, 37.8]) == 'EPSG:32610'
 	assert study.suggest_resolution(100) == 30 and study.suggest_resolution(4000) == 30
@@ -236,3 +240,52 @@ def test_a_recipe_that_cannot_be_written_stays(project):
 		from ecoser.app import sources
 		sources.write(project, {'model': 'carbon', 'area_source': object()})
 	assert projects.recipe_text(project) == before
+
+
+def test_the_area_is_the_input_of_the_water_models_only_for_whole_catchments():
+	assert study.area_as_input('annual_water_yield', {'basin_id': [2080703400], 'upstream': True})
+	assert study.area_as_input('seasonal_water_yield', {'basin_id': 2080703400})
+	for source in ({'file': study.DRAWN_FILE}, {'wdpa_id': 389011}, {'admin2': 141938}, {'bbox': [0, 0, 1, 1]}, None):
+		assert not study.area_as_input('annual_water_yield', source)
+		assert not study.area_as_input('seasonal_water_yield', source)
+		assert study.area_as_input('crop_production', source)
+	assert not study.area_as_input('carbon', {'basin_id': 2080703400})
+	assert 'whole catchments' in study.WHOLE_CATCHMENTS
+
+
+def test_the_drawn_polygons_stay_as_a_file_of_the_project(project):
+	square = {'type': 'Polygon', 'coordinates': [[[-3.6, 37.0], [-3.5, 37.0], [-3.5, 37.1], [-3.6, 37.1], [-3.6, 37.0]]]}
+	fc = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': square, 'properties': {}}]}
+	s = study.save_geojson(project, fc)
+	assert s['features'] == 1 and s['overlap_km2'] == 0
+	drawn = project / study.DRAWN_FILE
+	assert drawn.exists() and '"Polygon"' in drawn.read_text(encoding='utf-8')
+	assert study.describe_source({'file': study.DRAWN_FILE}) == f'drawn on the map ({study.DRAWN_FILE})'
+
+
+def test_overlapping_polygons_are_measured(project):
+	a = {'type': 'Polygon', 'coordinates': [[[-3.6, 37.0], [-3.4, 37.0], [-3.4, 37.2], [-3.6, 37.2], [-3.6, 37.0]]]}
+	b = {'type': 'Polygon', 'coordinates': [[[-3.5, 37.0], [-3.3, 37.0], [-3.3, 37.2], [-3.5, 37.2], [-3.5, 37.0]]]}
+	fc = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': g, 'properties': {}} for g in (a, b)]}
+	s = study.save_geojson(project, fc)
+	assert 150 < s['overlap_km2'] < 230  # 0.1 x 0.2 degrees at 37 N: about 197 km²
+
+
+def test_one_vector_file_and_one_layer(project, tmp_path):
+	one, two = tmp_path / 'a.geojson', tmp_path / 'b.geojson'
+	_vector(one, 'GeoJSON', [SQUARE])
+	_vector(two, 'GeoJSON', [SQUARE])
+	with pytest.raises(ValueError, match='several vector files'):
+		study.save_upload(project, [('a.geojson', one.read_bytes()), ('b.geojson', two.read_bytes())])
+	gpkg = tmp_path / 'two.gpkg'
+	s = osr.SpatialReference()
+	s.ImportFromEPSG(25830)
+	ds = ogr.GetDriverByName('GPKG').CreateDataSource(str(gpkg))
+	for name in ('zonas', 'otras'):
+		lyr = ds.CreateLayer(name, s, ogr.wkbPolygon)
+		f = ogr.Feature(lyr.GetLayerDefn())
+		f.SetGeometry(ogr.CreateGeometryFromWkt(SQUARE))
+		lyr.CreateFeature(f)
+	ds = None
+	with pytest.raises(ValueError, match='has 2 layers'):
+		study.save_upload(project, [('two.gpkg', gpkg.read_bytes())])

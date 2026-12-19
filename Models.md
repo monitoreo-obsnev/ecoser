@@ -2,7 +2,9 @@
 
 ecoser runs the models of `natcap.invest` 3.21 through its Python API: Annual Water Yield, Seasonal Water Yield,
 Carbon and Crop Production. Each model module of ecoser
-(`src/ecoser/models/`) lists the inputs of the model with their unit, its parameter tables and its parameters.
+(`src/ecoser/models/`) lists the inputs of the model with their unit, its parameter tables and its parameters. How
+ecoser prepares the inputs is in [Methods](Methods), every parameter in [Parameters](Parameters), the data in
+[Data sources](Data-sources), and what the models cannot say in [Limitations](Limitations).
 
 ## Annual Water Yield
 
@@ -40,6 +42,8 @@ and baseflow as the recharge that reaches the streams along the flow paths of th
 | `soil_group` | class codes 1–4 (groups A–D) | HYSOGs250m (Ross et al. 2018) or the soils of the Instrucción 5.2-IC |
 | `cn`, `p0` (optional) | 1; mm | a raster of curve numbers or of the runoff threshold P0 |
 | `aoi` | vector | Whole watersheds of gauges in natural regime |
+| `ndvi` (optional) | 1, monthly | MODIS MOD13Q1, for the Kc of natural vegetation with `kc: fao56` |
+| `canopy_height` (optional) | m | Global canopy height 2020 (Lang et al. 2023), for `kc: fao56` |
 
 Tables: `biophysical` (`cn_a` … `cn_d` and `kc_1` … `kc_12` for each class) and `rain_events` (days with rain per
 month). Parameters, all required, with no
@@ -81,8 +85,10 @@ parameters:
   the factor of the return period F_T); cite its source with the results.
 - **Soil groups** are those of the norm (Table 2.4, Fig. 2.7). The USDA groups of HYSOGs250m are close but not the
   same, and their dual groups (A/D …) need a mapping.
-- **Kc** comes from your table by class of CORINE (`lucode` = level-3 code, `kc_1` … `kc_12`, `source`, `doi`,
-  `scope`; template `swy_kc_clc_plantilla.csv`): FAO-56 values without water stress, as SWY limits AET itself.
+- **Kc**: `kc: fao56` takes the Kc of FAO-56, the crop curves for agricultural classes and the Kc of each pixel from
+  its cover (NDVI of each month) and height for natural vegetation (see [Methods](Methods#32-crop-coefficients-of-fao-56-kc-fao56));
+  or give your table by class of CORINE (`lucode` = level-3 code, `kc_1` … `kc_12`, `source`, `doi`, `scope`;
+  template `swy_kc_clc_plantilla.csv`). Both are Kc without water stress, as SWY limits AET itself.
 
 Every row of the table that ecoser writes (`inputs/biophysical_52ic.csv` in the workspace) says where its CN and Kc
 come from.
@@ -98,7 +104,9 @@ climates. It assumes that recharge follows rain with a lag of a month. Where sno
 Nevada) it gives summer almost no recharge, the opposite of a baseflow fed by the thaw. SWY has no snow, so leave such
 watersheds out of the calibration.
 
-A test in Sierra Nevada (CORINE 2018, soil group B everywhere, Kc for tests only) gave, against the WorldCover test
+With `kc: fao56` (monthly NDVI of MODIS and the canopy height of ETH), the same test gave monthly mean Kc of 0.70–0.86,
+baseflow 86 mm/year and AET 524 mm/year. A test in Sierra Nevada (CORINE 2018, soil group B everywhere, Kc for tests
+only) gave, against the WorldCover test
 with CN of TR-55: mean CN 64.5 vs 67.4, quickflow 30 vs 35 mm/year, baseflow 70 vs 48 mm/year (monthly alpha moves
 recharge to the rainy months). These are checks of the pipeline, not results.
 

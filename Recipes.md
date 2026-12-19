@@ -55,5 +55,5 @@ annual totals in mm (`metric: sum, temporal: annual, interannual: mean`).
 
 Seasonal Water Yield reads twelve rasters of precipitation and twelve of ET0. Give each as one input, with
 `metric: sum, temporal: annual, interannual: mean` and no `season`: ecoser asks monitoreo for the mean total of each
-calendar month over the `period` (see [Models](Models#seasonal-water-yield) and `recipes/andalucia_swy.yaml`).
+calendar month over the `period` (see [Models](Models#seasonal-water-yield) and `src/ecoser/recipes/andalucia_swy.yaml`).
 

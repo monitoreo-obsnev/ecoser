@@ -8,8 +8,8 @@ local files, runs the models through the Python API of `natcap.invest`, and chec
 (stream gauges, forest inventory plots, agricultural statistics). It works without AI: a YAML recipe and the command
 line.
 
-> **Status: skeleton (0.0.1).** There are no validated parameter tables yet, and no desktop app. The pilot area is
-> Andalucía (Spain).
+> **Status: skeleton (0.0.1).** No model is validated yet: read [Limitations](Limitations). The pilot area is
+> Andalucía (Spain). A [desktop app](Desktop-app) runs everything without the command line.
 
 ## Principles
 
@@ -25,9 +25,15 @@ line.
 
 ## Pages
 
+- [Desktop app](Desktop-app): install it, and run a model with your data or that of MonitorEO.
 - [Getting started](Getting-started): installation, first recipe, commands.
 - [Recipes](Recipes): the YAML file that describes a run.
-- [Models](Models): Annual Water Yield, Carbon and Crop Production, what each one needs and how to read it.
+- [Models](Models): Annual Water Yield, Seasonal Water Yield, Carbon and Crop Production, what each one needs and
+  how to read it.
+- [Methods](Methods): how ecoser prepares the inputs: grid, masks, curve numbers, crop coefficients, monthly alpha.
+- [Parameters](Parameters): every parameter, its unit and how to set it.
+- [Data sources](Data-sources): the datasets of the example recipes, their resolution, licence and citation.
+- [Limitations](Limitations): what the models and their data cannot say.
 - [Parameter tables](Parameter-tables): the CSV tables, their sources and how they are checked.
 - [Earth Engine account](Earth-Engine-account): your own project, or the shared account of MonitorEO.
 - [Development](Development): how the team works on ecoser.

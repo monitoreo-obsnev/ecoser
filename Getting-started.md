@@ -2,6 +2,8 @@
 
 ## Installation
 
+To use the app, without the command line, see [Desktop app](Desktop-app): its installers do all of this.
+
 ecoser runs on a laptop (Windows, macOS or Linux) in its own conda environment, because `natcap.invest` needs GDAL
 (ecoser finds the data of PROJ and GDAL of its environment even when it is not activated):
 
@@ -33,9 +35,9 @@ model and every argument, so that a run can be repeated.
 ## A first run
 
 ```bash
-ecoser check recipes/andalucia_awy.yaml
-ecoser plan recipes/andalucia_awy.yaml
-ecoser run recipes/andalucia_awy.yaml output/
+ecoser check src/ecoser/recipes/andalucia_awy.yaml
+ecoser plan src/ecoser/recipes/andalucia_awy.yaml
+ecoser run src/ecoser/recipes/andalucia_awy.yaml output/
 ```
 
 The example recipe of Andalucía is a sketch: its local files (watersheds of the gauges in natural regime, available

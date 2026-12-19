@@ -19,6 +19,8 @@ def main(argv=None):
 	r = sub.add_parser('run', help='download, prepare and run the model')
 	r.add_argument('recipe')
 	r.add_argument('workspace')
+	r.add_argument('--no-update', action='store_true',
+	               help='keep the installed monitoreo (by default ecoser installs its latest release before downloading)')
 	sub.add_parser('tables', help='check the published tables against tablas.json')
 	sub.add_parser('update', help='install the latest release of monitoreo')
 	a = p.parse_args(argv)
@@ -37,7 +39,7 @@ def main(argv=None):
 			return 0
 		if a.command == 'run':
 			from . import run
-			out = run.run(a.recipe, a.workspace)
+			out = run.run(a.recipe, a.workspace, update=not a.no_update)
 			print(json.dumps(out, indent=1, default=str))
 			return 0
 		if a.command == 'tables':

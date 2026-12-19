@@ -107,6 +107,48 @@ def write_raster(path, arr, geotransform, projection, nodata):
 	return path
 
 
+def area_mask(path, area, layer=None):
+	"""Boolean array on the grid of the GeoTIFF PATH: True on the pixels whose centre is inside the polygons of the
+	vector file AREA (its LAYER, or its first one), reprojected to the CRS of the raster."""
+	from osgeo import gdal, ogr
+	gdal.UseExceptions()
+	ds = gdal.Open(path)
+	tmp = '/vsimem/ecoser_area.gpkg'
+	opts = gdal.VectorTranslateOptions(format='GPKG', dstSRS=ds.GetProjection(), layers=[layer] if layer else None,
+	                                   layerName='area', geometryType='PROMOTE_TO_MULTI')
+	gdal.VectorTranslate(tmp, area, options=opts)
+	mem = gdal.GetDriverByName('MEM').Create('', ds.RasterXSize, ds.RasterYSize, 1, gdal.GDT_Byte)
+	mem.SetGeoTransform(ds.GetGeoTransform())
+	mem.SetProjection(ds.GetProjection())
+	vec = ogr.Open(tmp)
+	gdal.RasterizeLayer(mem, [1], vec.GetLayer(0), burn_values=[1])
+	inside = mem.GetRasterBand(1).ReadAsArray().astype(bool)
+	vec = None
+	gdal.Unlink(tmp)
+	return inside
+
+
+def vector_to_crs(src, crs, dst):
+	"""The vector file SRC in the CRS of the recipe (e.g. 'EPSG:25830') as a GeoPackage DST: InVEST needs every vector
+	in a projected CRS in metres, and aligns the rasters but not the vectors. Returns DST."""
+	from osgeo import gdal
+	gdal.UseExceptions()
+	gdal.VectorTranslate(dst, src, options=gdal.VectorTranslateOptions(format='GPKG', dstSRS=crs))
+	return dst
+
+
+def mask_outside(src, area, dst, layer=None):
+	"""The GeoTIFF SRC written to DST with NoData outside the study AREA (a vector file): the grid of monitoreo covers
+	the rectangle of the area, so without this InVEST would count the pixels around it in its totals. Returns DST
+	and the share of pixels set to NoData."""
+	arr, gt, proj, nodata = read_raster(src)
+	if nodata is None:
+		nodata = NODATA_INT
+	inside = area_mask(src, area, layer)
+	out = np.where(inside, arr, np.array(nodata, dtype=arr.dtype)).astype(arr.dtype)
+	return write_raster(dst, out, gt, proj, nodata), float(1 - inside.mean())
+
+
 def raster_codes(src, dst, mapping=None, dtype=np.int16):
 	"""The class codes of the GeoTIFF SRC written to DST as integers (recoded with MAPPING if given)."""
 	arr, gt, proj, nodata = read_raster(src)

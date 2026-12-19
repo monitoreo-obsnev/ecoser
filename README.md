@@ -14,11 +14,15 @@ ficheros locales, ejecuta los modelos con la API de Python de `natcap.invest` y 
 observaciones (aforos, parcelas de inventario, estadísticas agrarias). Funciona sin IA: una receta YAML y la línea de
 comandos.
 
-- **Toda descarga pasa por `monitoreo`, en su última versión** (`ecoser update`): el mismo cálculo da los mismos
-  valores que el resto de herramientas de MonitorEO.
+- **Toda descarga pasa por `monitoreo`, en su última versión**: `ecoser run` la instala antes de descargar (salvo con
+  `--no-update`) y guarda la versión usada en `ecoser_run.json`. El mismo cálculo da los mismos valores que el resto de
+  herramientas de MonitorEO.
+- **Solo cuenta el área de estudio**: la rejilla de monitoreo cubre el rectángulo del área, y ecoser pone NoData fuera
+  de su contorno antes de InVEST. Los vectores se reproyectan al CRS de la receta.
 - **Las tablas de parámetros son el producto científico**: cada fila con su fuente (DOI) y su ámbito, y rangos para el
   análisis de incertidumbre (`src/ecoser/tablas/`). No hay valores por defecto sin fuente.
-- **Modelos previstos**: Annual Water Yield, Carbon y Crop Production (percentil). Piloto: Andalucía.
+- **Modelos**: Annual Water Yield, Seasonal Water Yield (mensual: escorrentía rápida y flujo base), Carbon y Crop
+  Production (percentil). Piloto: Andalucía.
 
 ```bash
 micromamba env create -f environment.yml && micromamba activate ecoser
@@ -26,6 +30,7 @@ pip install -e .
 ecoser check recipes/andalucia_awy.yaml     # receta y tablas, sin Earth Engine
 ecoser plan recipes/andalucia_awy.yaml      # la receta de monitoreo que descargaría las entradas
 ecoser run recipes/andalucia_awy.yaml salida/
+ecoser run --no-update recipes/andalucia_swy.yaml salida_swy/   # sin instalar otra versión de monitoreo
 ```
 
 Earth Engine calcula con el proyecto de la receta (`project:`) o de `EE_PROJECT`. Sin ninguno de los dos, calcula con la
@@ -55,7 +60,9 @@ descargan mantienen sus licencias, y cada salida las lista.
 ecoser prepares the inputs of some [InVEST](https://naturalcapitalalliance.stanford.edu/software/invest) models with the
 data that [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) downloads from Google Earth Engine and with local
 files, runs them through the Python API of `natcap.invest`, and checks the results against observations. It works
-without AI: a YAML recipe and the command line. Every download goes through the latest release of `monitoreo`.
+without AI: a YAML recipe and the command line. Models: Annual Water Yield, Seasonal Water Yield (monthly quickflow and
+baseflow), Carbon and Crop Production. Every download goes through the latest release of `monitoreo`, which
+`ecoser run` installs first (unless `--no-update`); the inputs are masked to the outline of the study area.
 Parameter tables carry a source (DOI) and scope on every row. Status: skeleton (0.0.1). Documentation (in English):
 the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 

@@ -74,3 +74,38 @@ def test_rasters_roundtrip(tmp_path):
 	dst = prep.raster_codes(src, str(tmp_path / 'c.tif'), {10: 1, 20: 2})
 	arr, gt2, _, nodata = prep.read_raster(dst)
 	assert arr.dtype == np.int16 and arr.tolist() == [[1, 2], [-9999, -9999]] and nodata == -9999 and gt2 == gt
+
+
+def test_mask_outside_the_area(tmp_path):
+	pytest.importorskip('osgeo')
+	import json
+	g = (440000.0, 100.0, 0.0, 4100000.0, 0.0, -100.0)  # 10 x 10 pixels of 100 m
+	from osgeo import osr
+	srs = osr.SpatialReference()
+	srs.ImportFromEPSG(25830)
+	src = prep.write_raster(str(tmp_path / 'a.tif'), np.ones((10, 10), dtype=np.int16), g, srs.ExportToWkt(), -9999)
+	area = tmp_path / 'area.geojson'  # the left half of the grid, in EPSG:25830
+	area.write_text(json.dumps({'type': 'FeatureCollection', 'crs': {'type': 'name', 'properties': {
+		'name': 'urn:ogc:def:crs:EPSG::25830'}}, 'features': [{'type': 'Feature', 'properties': {}, 'geometry': {
+			'type': 'Polygon', 'coordinates': [[[440000, 4099000], [440500, 4099000], [440500, 4100000],
+			                                     [440000, 4100000], [440000, 4099000]]]}}]}))
+	dst, outside = prep.mask_outside(src, str(area), str(tmp_path / 'b.tif'))
+	arr, _, _, nodata = prep.read_raster(dst)
+	assert outside == 0.5 and nodata == -9999
+	assert (arr[:, :5] == 1).all() and (arr[:, 5:] == -9999).all()
+
+
+def test_vector_to_crs(tmp_path):
+	pytest.importorskip('osgeo')
+	import json
+	from osgeo import ogr
+	src = tmp_path / 'w.geojson'
+	src.write_text(json.dumps({'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'ws_id': 1},
+		'geometry': {'type': 'Point', 'coordinates': [-3.6, 37.1]}}]}))
+	dst = prep.vector_to_crs(str(src), 'EPSG:25830', str(tmp_path / 'w.gpkg'))
+	ds = ogr.Open(dst)  # kept: the layer dies with its dataset
+	layer = ds.GetLayer(0)
+	assert layer.GetSpatialRef().GetAuthorityCode(None) == '25830'
+	feature = layer.GetNextFeature()
+	x = feature.GetGeometryRef().GetX()
+	assert 440000 < x < 450000

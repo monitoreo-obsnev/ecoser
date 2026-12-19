@@ -1,6 +1,8 @@
 """The default recipes, that run without files: the tables and inputs that ecoser builds from maps of Earth Engine
 (the pools of Carbon from maps of carbon, the PAWC of Annual Water Yield from SoilGrids), without Earth Engine."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,8 @@ from ecoser import cli, fetch, models, prep, recipe, tables
 from ecoser.models import annual_water_yield as awy, carbon
 
 pytest.importorskip('osgeo')
+
+RECIPES = Path(models.__file__).resolve().parent.parent / 'recipes'  # the recipes shipped with ecoser
 
 GT = (500000.0, 100.0, 0.0, 4100000.0, 0.0, -100.0)
 
@@ -55,7 +59,7 @@ def test_the_carbon_pools_from_maps(tmp_path):
 
 
 def test_the_default_recipe_of_carbon():
-	r = recipe.load(str(models.__file__).replace('models/__init__.py', 'recipes/global_carbon.yaml'))
+	r = recipe.load(str(RECIPES / 'global_carbon.yaml'))
 	assert recipe.check(r) == [] and cli.problems(r) == []
 	assert [v['name'] for v in fetch.monitoreo_recipe(r)['variables']] == [
 		'lulc_bas', 'agb_carbon', 'bgb_carbon', 'soil_carbon', 'mean_temperature', 'annual_precipitation', 'annual_pet']
@@ -69,7 +73,7 @@ def test_the_default_recipe_of_carbon():
 
 @pytest.mark.parametrize('name, n', [('global_awy', 48), ('global_swy', 52)])
 def test_the_default_recipes_of_water(name, n):
-	r = recipe.load(str(models.__file__).replace('models/__init__.py', f'recipes/{name}.yaml'))
+	r = recipe.load(str(RECIPES / f'{name}.yaml'))
 	assert recipe.check(r) == [] and cli.problems(r) == []
 	v = fetch.monitoreo_recipe(r)['variables']
 	assert len(v) == n  # the monthly inputs, twelve variables each; the layers of the soil, six
@@ -303,6 +307,6 @@ def test_the_source_of_the_rain_events():
 
 
 def test_the_layers_of_soilgrids_cannot_be_files():
-	r = recipe.load(str(models.__file__).replace('models/__init__.py', 'recipes/global_awy.yaml'))
+	r = recipe.load(str(RECIPES / 'global_awy.yaml'))
 	r['inputs']['wv0033'] = {'file': 'wv.tif'}
 	assert any("give the input 'pawc' instead" in p for p in recipe.check(r))

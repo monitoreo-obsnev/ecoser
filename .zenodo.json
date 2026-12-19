@@ -1,5 +1,5 @@
 {
-  "title": "ecoser",
+  "title": "ecoser: ecosystem services models using remote sensing data",
   "upload_type": "software",
   "description": "<p>ecoser prepares the inputs of some InVEST models (Carbon, Annual Water Yield, Seasonal Water Yield, Crop Production) with the data that MonitorEO downloads from Google Earth Engine and with local files, runs them through the Python API of natcap.invest, and checks the results against observations. It has a desktop app with installers for Windows, macOS and Linux.</p><p>InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed by the Natural Capital Alliance or Stanford University.</p>",
   "creators": [

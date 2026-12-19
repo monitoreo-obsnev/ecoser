@@ -105,6 +105,12 @@ ver [App de escritorio](#app-de-escritorio)).
 - Kc de FAO-56: cultivos por clase de CORINE y método de la cubierta por píxel a partir del NDVI y la altura.
 - App de escritorio con instaladores para Windows, macOS y Linux, y actualización desde las *releases* de ecoser.
 
+## Cómo citarlo
+
+Javier Martínez-López y Domingo Alcaraz-Segura (Universidad de Granada). GitHub lo cita desde *Cite this repository*
+(`CITATION.cff`); Zenodo archiva cada *release* con su propio DOI (`.zenodo.json`). El DOI que conviene citar, el de
+todas las versiones, se añadirá aquí cuando Zenodo archive la primera.
+
 ## Licencia y marca
 
 GPL-3.0-or-later. `natcap.invest` es Apache-2.0 (compatible) y se instala como dependencia; si un instalador lo
@@ -169,6 +175,10 @@ its quota of research EECUs per user.
   rasters of CN or P0, and monthly alpha from the precipitation.
 - FAO-56 Kc: crops by CORINE class and the cover method by pixel from the NDVI and the height.
 - Desktop app with installers for Windows, macOS and Linux, and updates from the releases of ecoser.
+
+**How to cite.** Javier Martínez-López and Domingo Alcaraz-Segura (Universidad de Granada). GitHub cites it from
+*Cite this repository* (`CITATION.cff`); Zenodo archives each release with a DOI of its own (`.zenodo.json`). The DOI
+to cite, that of all the versions, will be added here once Zenodo archives the first one.
 
 GPL-3.0-or-later. InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed
 by the Natural Capital Alliance or Stanford University.

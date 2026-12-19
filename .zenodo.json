@@ -1,0 +1,41 @@
+{
+  "title": "ecoser",
+  "upload_type": "software",
+  "description": "<p>ecoser prepares the inputs of some InVEST models (Carbon, Annual Water Yield, Seasonal Water Yield, Crop Production) with the data that MonitorEO downloads from Google Earth Engine and with local files, runs them through the Python API of natcap.invest, and checks the results against observations. It has a desktop app with installers for Windows, macOS and Linux.</p><p>InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed by the Natural Capital Alliance or Stanford University.</p>",
+  "creators": [
+    {
+      "name": "Martínez-López, Javier",
+      "affiliation": "Universidad de Granada",
+      "orcid": "0000-0002-0825-7252"
+    },
+    {
+      "name": "Alcaraz-Segura, Domingo",
+      "affiliation": "Universidad de Granada",
+      "orcid": "0000-0001-8988-4540"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "ecosystem services",
+    "InVEST",
+    "water yield",
+    "carbon",
+    "remote sensing",
+    "Google Earth Engine",
+    "Andalucía"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/monitoreo-obsnev/ecoser",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/monitoreo-obsnev/ecoser/wiki",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-softwaredocumentation",
+      "scheme": "url"
+    }
+  ]
+}

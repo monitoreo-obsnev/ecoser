@@ -1,0 +1,33 @@
+# How to cite ecoser: read by GitHub (Cite this repository). Zenodo, which archives each release with a DOI, reads
+# .zenodo.json instead: keep both in step (tests/test_citation.py checks them). Once Zenodo archives the first release,
+# add its concept DOI (always the last release) as doi: here, and its badge to the README.
+cff-version: 1.2.0
+message: "Si usas ecoser, cítalo así. / If you use ecoser, please cite it as below."
+type: software
+title: "ecoser"
+abstract: >-
+  ecoser prepares the inputs of some InVEST models (Carbon, Annual Water Yield, Seasonal Water Yield, Crop
+  Production) with the data that MonitorEO downloads from Google Earth Engine and with local files, runs them through
+  the Python API of natcap.invest, and checks the results against observations.
+authors:
+  - family-names: "Martínez-López"
+    given-names: "Javier"
+    affiliation: "Universidad de Granada"
+    orcid: "https://orcid.org/0000-0002-0825-7252"
+  - family-names: "Alcaraz-Segura"
+    given-names: "Domingo"
+    affiliation: "Universidad de Granada"
+    orcid: "https://orcid.org/0000-0001-8988-4540"
+version: "0.1.0"
+date-released: "2026-12-19"
+repository-code: "https://github.com/monitoreo-obsnev/ecoser"
+url: "https://github.com/monitoreo-obsnev/ecoser/wiki"
+license: GPL-3.0-or-later
+keywords:
+  - ecosystem services
+  - InVEST
+  - water yield
+  - carbon
+  - remote sensing
+  - Google Earth Engine
+  - Andalucía

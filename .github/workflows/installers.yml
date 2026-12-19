@@ -1,0 +1,84 @@
+# Installers: the installers of the app, run as a user would on clean macOS and Windows machines of GitHub (and
+# Ubuntu), from the branch of the pull request; then the self-test, the offline tests with the installed Python, the
+# server of the app and its window. Nothing computes in Earth Engine.
+name: Installers
+
+on:
+  pull_request:
+    branches: [main, swy-sources, kc-fao56]
+    paths: ['installer/**', 'environment.yml', 'pyproject.toml', 'src/ecoser/app/**', '.github/workflows/installers.yml']
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: Installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-13, ubuntu-latest]   # Apple Silicon, Intel and Linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      ECOSER_REF: ${{ github.head_ref || github.ref_name }}
+      ECOSER_HOME: ${{ github.workspace }}/../ecoser-home
+      ECOSER_DESKTOP: ${{ github.workspace }}/../desktop
+      ECOSER_NO_OPEN: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install as a user would
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/$ECOSER_REF/installer/unix/install.sh)" < /dev/null
+      - name: The app on the Desktop (macOS)
+        if: runner.os == 'macOS'
+        run: test -x "$ECOSER_DESKTOP/ecoser.app/Contents/MacOS/ecoser" && cat "$ECOSER_DESKTOP/ecoser.app/Contents/MacOS/ecoser"
+      - name: Offline tests with the installed Python
+        run: |
+          "$ECOSER_HOME/env/bin/python" -s -m pip install --quiet --no-deps -e .
+          "$ECOSER_HOME/env/bin/python" -s -m pytest -q -m "not ee" tests
+      - name: The server of the app answers
+        run: |
+          ECOSER_DATA_DIR="$RUNNER_TEMP/data" ECOSER_PORT=8650 "$ECOSER_HOME/env/bin/python" -s -m ecoser.app.launcher --server --no-update &
+          for i in $(seq 1 60); do curl -fs http://localhost:8650/_stcore/health && exit 0; sleep 2; done; exit 1
+      - name: The window of the app (macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true   # the runners have a desktop session, but WebKit may not draw there
+        run: ECOSER_DATA_DIR="$RUNNER_TEMP/data2" "$ECOSER_HOME/env/bin/python" -s -m ecoser.app.launcher --test-window --no-update
+
+  windows:
+    name: Installer (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ECOSER_REF: ${{ github.head_ref || github.ref_name }}
+      ECOSER_NO_OPEN: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install as a user would (the command of the README, in cmd)
+        shell: cmd
+        run: curl -fsSLo "%TEMP%\install-ecoser.bat" https://raw.githubusercontent.com/${{ github.repository }}/%ECOSER_REF%/installer/windows/install.bat && "%TEMP%\install-ecoser.bat" < nul
+      - name: The shortcut on the Desktop
+        shell: pwsh
+        run: |
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ecoser.lnk'
+          if (-not (Test-Path $lnk)) { throw 'no shortcut' }
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); "$($s.TargetPath) $($s.Arguments)"
+      - name: Offline tests with the installed Python
+        shell: cmd
+        run: |
+          "%USERPROFILE%\ecoser\env\python.exe" -s -m pip install --quiet --no-deps -e . || exit /b 1
+          "%USERPROFILE%\ecoser\env\python.exe" -s -m pytest -q -m "not ee" tests
+      - name: The server of the app answers
+        shell: pwsh
+        run: |
+          $env:ECOSER_DATA_DIR = "$env:RUNNER_TEMP\data"; $env:ECOSER_PORT = '8650'
+          Start-Process -FilePath "$env:USERPROFILE\ecoser\env\python.exe" -ArgumentList '-s','-m','ecoser.app.launcher','--server','--no-update'
+          for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-WebRequest -UseBasicParsing http://localhost:8650/_stcore/health).StatusCode -eq 200) { exit 0 } } catch {}; Start-Sleep 2 }
+          exit 1
+      - name: The window of the app (Edge WebView2)
+        continue-on-error: true
+        shell: cmd
+        run: set "ECOSER_DATA_DIR=%RUNNER_TEMP%\data2" && "%USERPROFILE%\ecoser\env\python.exe" -s -m ecoser.app.launcher --test-window --no-update

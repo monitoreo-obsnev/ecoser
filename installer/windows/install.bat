@@ -10,7 +10,7 @@ rem environment of ecoser from its environment.yml (in env\: natcap.invest, GDAL
 rem ecoser from its latest release (or ECOSER_REF; main if there is no release yet). It puts the shortcut "ecoser" on
 rem the Desktop, which opens the app in its window with pythonw.exe, without a console (its messages go to
 rem %USERPROFILE%\ecoser\output.log), and opens it. If the environment exists and was made with the same
-rem environment.yml, only ecoser is updated; set ECOSER_REINSTALL=1 to make it again. No accents: cmd reads this file
+rem environment.yml, only ecoser is updated; set ECOSER_REINSTALL=1 to make it again, ECOSER_NO_OPEN=1 not to open it. No accents: cmd reads this file
 rem with the code page of the console. The parentheses of each echo close in its own line.
 setlocal
 title Installer of ecoser
@@ -88,8 +88,8 @@ powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).Creat
 echo.
 echo Done. ecoser opens now in its window; to close it, close that window.
 echo To open it again: double click "ecoser" on the Desktop. You can close this window now.
-start "" "%ENV%\pythonw.exe" -s -m ecoser.app.launcher
-exit /b
+if not "%ECOSER_NO_OPEN%"=="1" start "" "%ENV%\pythonw.exe" -s -m ecoser.app.launcher
+exit /b 0
 
 :vcruntime
 rem the DLLs of the runtime of Visual C++ next to micromamba.exe, without installing anything in Windows (as an app

@@ -18,12 +18,22 @@ inputs:
   soil_group: {file: grupos_hidrologicos.tif}   # 1-4 (A-D) of the 5.2-IC (Table 2.4, Fig. 2.7); HYSOGs250m (USDA groups,
                                                 # dual groups mapped) is close but not the same
   aoi: {file: cuencas_roea_andalucia.gpkg}
+  # for kc: fao56, the monthly Kc of natural vegetation from its cover (the NDVI of each month: twelve variables, as
+  # precipitation) and its height (FAO-56 Eq. 98-101). MODIS starts in 2000: its own period. The canopy height is the
+  # mean of the 10 m pixels, gaps included: h is low in open woodland (dehesa), and so is its Kc
+  ndvi: {collection: MODIS/061/MOD13Q1, band: NDVI, scale: 0.0001, metric: mean, temporal: annual, interannual: mean,
+         unit: '1', period: ['2001-01-01', '2020-12-31']}
+  canopy_height: {image: users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1, band: b1, unit: m}   # Lang et al. 2023
 tables:
   # built by ecoser: CN from P0i of Table 2.3, practice R, N or mean of both for tilled land at >= 3 %; formula exact
   # (CN = 5080 / (50.8 + P0)) or temez (CN = 5000 / (50 + P0)); Kc by class of CORINE from your table. Without beta
   # (P0 = P0i, beta = 1) quickflow is overestimated and recharge underestimated: add beta: <beta_m of the region of
   # Table 2.5 of the 5.2-IC> to correct it. crosswalk: <your file> replaces clc_52ic.csv (e.g. 331 as ramblas inland)
-  biophysical: {cn: 52ic, kc: swy_kc_clc_plantilla.csv, practice: mean, formula: exact}
+  # kc: fao56 takes the Kc of FAO-56 (crops by class, natural vegetation by pixel); ndvi_soil and ndvi_veg, the NDVI of
+  # bare soil and of full cover: percentiles of the NDVI of the natural vegetation of the area (p2, p98, as the
+  # minimum and maximum of Gutman & Ignatov 1998, https://doi.org/10.1080/014311698215333) or values with a source.
+  # Optional: u2 and rhmin (climate of the mid-season, Eq. 62), rl and tmean (stomatal control, Eq. 102), with sources
+  biophysical: {cn: 52ic, kc: fao56, practice: mean, formula: exact, ndvi_soil: p2, ndvi_veg: p98}
   rain_events: swy_rain_events_plantilla.csv   # days with rain (>= 0.1 mm) per month, e.g. AEMET NP_001
 parameters:
   threshold_flow_accumulation: 1000   # pixels (10 km2 at 100 m): to be set from the streams of the area

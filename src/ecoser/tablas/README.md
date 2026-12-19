@@ -24,6 +24,8 @@ published tables are listed in `tablas.json` with their SHA-256 (`ecoser tables`
 | Tabla | Qué es | Fuente |
 |---|---|---|
 | `norma_52ic_tabla23.csv` | Umbral de escorrentía inicial P0i (mm) por uso del suelo (CORINE Land Cover 2000 para España, nivel 5), práctica de cultivo (R: según la máxima pendiente; N: según las curvas de nivel), pendiente (≥ 3 % o < 3 %) y grupo hidrológico A-D; 176 filas transcritas del BOE y comprobadas (A ≥ B ≥ C ≥ D en todas) | Orden FOM/298/2016, Instrucción 5.2-IC Drenaje superficial, Tabla 2.3 (BOE n.º 60, 10-03-2016, pp. 18906-18910, [BOE-A-2016-2405](https://www.boe.es/eli/es/o/2016/02/15/fom298)); la corrección de errores BOE-A-2016-7256 no la modifica |
+| `fao56_kc.csv` | Kc ini, Kc mid, Kc end, altura, duración de las fases y fecha de siembra de los cultivos de Andalucía (FAO-56, Tablas 11 y 12, valores mediterráneos); olivar: Kc mensuales de Pastor y Orgaz (1994) para España (FAO-56, Tabla 12, nota 24); agua libre: 1,05 | Allen et al. (1998), FAO Irrigation and Drainage Paper 56, transcritas de fao.org |
+| `clc_kc.csv` | Método de Kc de cada clase de CORINE: `crops` (media de los cultivos de `fao56_kc.csv`) o `cover` (Kc de cada píxel por su cubierta y altura, FAO-56 ec. 98-101), con notas de lo que se supone | elaboración de ecoser |
 | `clc_52ic.csv` | Cruce de los 44 usos de CORINE nivel 3 (Earth Engine `COPERNICUS/CORINE/V20/100m`) a un uso de la Tabla 2.3, con una nota donde la elección pierde detalle (regadío/secano, cereales/hortalizas) | elaboración de ecoser a partir de la nomenclatura de CORINE y de la Tabla 2.3 |
 
 Por defecto ecoser usa P0i sin el coeficiente regional β de la norma (P0 = P0i · β, Tabla 2.5 y Fig. 2.9, calibrado con

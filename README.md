@@ -32,6 +32,13 @@ comandos.
   corregir con `beta:` (el βm de la región, con su fuente). También acepta una rejilla
   de CN o de P0 (`cn: raster` con la entrada `cn` o `p0`). Con `alpha_m: precipitation` calcula
   alpha_m = P(m−1)/P(anual) con la precipitación mensual de la receta (`recipes/andalucia_swy_52ic.yaml`).
+- **Kc de FAO-56** (Seasonal Water Yield): con `kc: fao56`, los cultivos de CORINE toman la curva de Kc de FAO-56
+  (Tablas 11 y 12, fases y siembras mediterráneas; olivar con los Kc mensuales medidos en España) y la vegetación
+  natural, el Kc mensual de cada píxel a partir de su fracción de cubierta (NDVI de cada mes) y su altura (FAO-56,
+  cap. 9, ec. 98-101), con las entradas `ndvi` (mensual) y `canopy_height` (p. ej. la altura de dosel de ETH, Lang et al.
+  2023). Son Kc sin estrés hídrico. Sin `u2` y `rhmin` son los de un clima subhúmedo (algo bajos para los veranos
+  secos de Andalucía), y sin `rl` no reducen la transpiración de la vegetación esclerófila (Kc altos en el bosque y el
+  matorral mediterráneos).
 
 ```bash
 micromamba env create -f environment.yml && micromamba activate ecoser
@@ -78,6 +85,10 @@ group; `biophysical: {cn: 52ic, kc: ..., practice: mean, formula: exact}`, with 
 CORINE level-3 classes; by default without the regional factor beta of the norm, calibrated on flood peaks and
 mostly above 1, which overestimates quickflow and underestimates recharge: give `beta:` to correct it), or from a raster of CN or P0
 (`cn: raster`), and alpha_m = P(m−1)/P(year) from the monthly precipitation of the recipe (`alpha_m: precipitation`).
+With `kc: fao56`, the crops of CORINE take the Kc curves of FAO-56 (Tables 11 and 12, Mediterranean stages; olive
+groves with the monthly Kc measured in Spain) and natural vegetation the Kc of each pixel from its ground cover and
+height (FAO-56 chapter 9, Eq. 98–101; inputs `ndvi`, monthly, and `canopy_height`), optionally adjusted to the
+climate (`u2`, `rhmin`) and to stomatal control (`rl`, `tmean`).
 Status: skeleton (0.0.1). Documentation (in English):
 the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 

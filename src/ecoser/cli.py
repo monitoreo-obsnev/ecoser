@@ -63,7 +63,17 @@ def _check_built(t):
 	and the crosswalk, and that every class of the crosswalk has its Kc."""
 	from . import cn52ic
 	cols = ['lucode'] + [f'kc_{m}' for m in range(1, 13)]
-	rows = tables.read(tables.path_of(t['kc']))
+	if t.get('kc') == 'fao56':  # the Kc of FAO-56 shipped with ecoser: check that every class has its method
+		from . import kc as kcs
+		import os
+		import tempfile
+		try:
+			with tempfile.TemporaryDirectory() as d:
+				rows = tables.read(kcs.class_table(os.path.join(d, 'k.csv'), cover_rows=True))
+		except ValueError as e:
+			return [f'kc: {e}']
+	else:
+		rows = tables.read(tables.path_of(t['kc']))
 	out = [f'kc: {x}' for x in tables.check(rows, cols)]
 	if t.get('cn') == '52ic' and not out:
 		crosswalk = tables.path_of(t['crosswalk']) if t.get('crosswalk') else cn52ic.CROSSWALK

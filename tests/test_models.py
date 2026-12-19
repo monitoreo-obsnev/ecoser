@@ -203,3 +203,44 @@ def test_cli_check_of_a_built_table(tmp_path):
 	from ecoser import recipe
 	r = recipe.load(str(tmp_path / 'r.yaml'))
 	assert r['tables']['biophysical']['kc'] == str(tmp_path / 'kc.csv')
+
+
+def test_swy_derive_kc_fao56(tmp_path):
+	pytest.importorskip('osgeo')
+	import numpy as np
+	from ecoser import prep, tables
+	m = MODELS['seasonal_water_yield']
+	lulc = np.full((10, 10), 323, dtype=np.int16)
+	lulc[:, :5] = 223
+	dem = np.tile(np.arange(10, dtype='float32') * 100 * 0.10, (10, 1))
+	h = np.full((10, 10), 1.0, dtype='float32')
+	h[9, 9] = -9999  # no height: takes the median Kc of its class, not NoData
+	paths = {'lulc': _raster(tmp_path / 'lulc.tif', lulc), 'dem': _raster(tmp_path / 'dem.tif', dem),
+	         'canopy_height': _raster(tmp_path / 'h.tif', h)}
+	for mo in range(1, 13):  # NDVI 0.65 (fc 0.5 between 0.15 and 0.85... squared: 0.51) in winter, 0.15 in summer
+		v = 0.15 if mo in (6, 7, 8) else 0.15 + 0.7 * 0.5 ** 0.5
+		paths[f'ndvi_m{mo:02d}'] = _raster(tmp_path / f'n{mo}.tif', np.full((10, 10), v, dtype='float32'))
+	r = {'tables': {'biophysical': {'cn': '52ic', 'kc': 'fao56', 'practice': 'mean', 'formula': 'exact',
+	                                'ndvi_soil': 0.15, 'ndvi_veg': 0.85}},
+	     'inputs': {'ndvi': {}, 'canopy_height': {}}, 'parameters': {'alpha_m': '1/12'}}
+	assert m.check(r) == []
+	out, built = m.derive(r, paths, str(tmp_path / 'ws'), log=lambda *a: None)
+	codes = prep.read_raster(out['lulc'])[0]
+	assert set(np.unique(codes)) == {223199, 323100}  # no NoData
+	rows = {x['lucode']: x for x in tables.read(built['biophysical'])}
+	# winter: Kc = 0.15 + 0.95 * min(1, 2 fc, fc^(1/2)) + 0.05 with fc 0.5 -> 0.87; summer: bare soil 0.20
+	assert float(rows['323100']['kc_1']) == pytest.approx(0.87, abs=0.03)
+	assert float(rows['323100']['kc_7']) == pytest.approx(0.20, abs=0.01)
+	assert float(rows['223199']['kc_7']) == 0.45  # olive groves of FAO-56 footnote 24
+	lulc[0, 0] = 999
+	paths['lulc'] = _raster(tmp_path / 'lulc2.tif', lulc)
+	with pytest.raises(ValueError, match='CORINE'):
+		m.derive(r, paths, str(tmp_path / 'ws2'), log=lambda *a: None)
+
+
+def test_swy_check_kc_fao56_messages():
+	m = MODELS['seasonal_water_yield']
+	bad = {'tables': {'biophysical': {'cn': '52ic', 'kc': 'fao56', 'practice': 'mean', 'formula': 'exact',
+	                                  'ndvi_soil': 'x', 'u2': 9, 'rl': 400}}, 'inputs': {}}
+	p = ' '.join(m.check(bad))
+	assert 'canopy_height' in p and 'ndvi_soil' in p and 'ndvi_veg' in p and 'u2 must' in p and 'tmean' in p

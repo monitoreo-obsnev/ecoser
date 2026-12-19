@@ -1,7 +1,7 @@
 """Local preparation of the inputs for InVEST: integer class codes, recoding of classes, unit conversions and derived
 layers. The array functions work with numpy alone (and are tested without GDAL); the raster functions need GDAL.
 
-Units are those of UDUNITS: mm, cm, 1 (fractions), t/ha.
+Units are those of UDUNITS: mm, cm, 1 (fractions), t/ha, % (slopes).
 """
 
 import numpy as np
@@ -71,11 +71,47 @@ def pawc(theta33, theta1500, cfvo, depth_cm, layers=SOILGRIDS_LAYERS_CM, scale=1
 		return np.where(weight > 0, total / weight, np.nan)
 
 
-def cn_from_p0(p0_mm):
-	"""Curve number from the runoff threshold P0 (mm) of the Spanish method (Témez 1987; Instrucción 5.2-IC, Orden
-	FOM/298/2016): CN = 5000 / (50 + P0) (Ia = 0.2 S and P0 = Ia, so S = 5.08 P0 in mm). The 2016 Instrucción
-	multiplies the P0 of its tables by a regional factor beta before this: apply it to P0 first."""
-	return 5000.0 / (50.0 + np.asarray(p0_mm, dtype='float64'))
+CN_FORMULAS = ('exact', 'temez')
+
+
+def cn_from_p0(p0_mm, formula):
+	"""Curve number (AMC II) from the runoff threshold P0 (mm) of the Spanish method (Témez 1987; Instrucción 5.2-IC,
+	Orden FOM/298/2016). P0 is the initial abstraction Ia of the SCS method with Ia = 0.2 S, so S = 5 P0 and CN =
+	25400 / (254 + S) in mm. FORMULA (to be declared, as the two differ by up to 1 CN):
+
+	    exact   CN = 5080 / (50.8 + P0)   (the SCS relation in mm, 1 in = 25.4 mm)
+	    temez   CN = 5000 / (50 + P0)     (the rounded form of Témez 1987; at most 0.4 CN apart, near P0 = 50 mm)
+
+	The 5.2-IC multiplies the P0i of its tables by a regional factor beta (P0 = P0i * beta): apply it to P0 first if
+	wanted (see cn52ic). Raises ValueError for P0 < 0."""
+	p0 = np.asarray(p0_mm, dtype='float64')
+	if (p0 < 0).any():
+		raise ValueError('P0 must be >= 0 mm')
+	if formula == 'exact':
+		return 5080.0 / (50.8 + p0)
+	if formula == 'temez':
+		return 5000.0 / (50.0 + p0)
+	raise ValueError(f"formula must be one of {', '.join(CN_FORMULAS)}, not {formula!r}")
+
+
+def slope_class(slope_percent, threshold=3.0, nodata_mask=None):
+	"""The slope class of Table 2.3 of the 5.2-IC: 1 where the slope is THRESHOLD % or more, 0 where it is less,
+	NODATA_INT where NODATA_MASK is True or the slope is NaN."""
+	s = np.asarray(slope_percent, dtype='float64')
+	bad = np.isnan(s) if nodata_mask is None else (np.isnan(s) | nodata_mask)
+	return np.where(bad, NODATA_INT, (s >= threshold).astype(np.int32)).astype(np.int32)
+
+
+def monthly_alpha(precip_means):
+	"""alpha_m of Seasonal Water Yield from the mean precipitation of each month over the area: alpha_m = P(m-1) /
+	P(year), the share of the annual recharge available in month m (user guide of InVEST, for strongly seasonal
+	climates). PRECIP_MEANS: the twelve monthly means (January first), in any one unit. Returns {month: alpha}; the
+	alphas sum to 1. It assumes that recharge follows rain with a lag of one month: where snow stores the water of
+	winter (e.g. Sierra Nevada), summer gets almost no alpha, the opposite of a baseflow fed by the thaw."""
+	p = np.asarray(precip_means, dtype='float64')
+	if p.shape != (12,) or np.isnan(p).any() or (p < 0).any() or p.sum() <= 0:
+		raise ValueError('monthly_alpha needs twelve monthly means of precipitation, not negative, with a total > 0')
+	return {m: float(p[(m - 2) % 12] / p.sum()) for m in range(1, 13)}
 
 
 def cm_to_mm(a):
@@ -113,7 +149,8 @@ def area_mask(path, area, layer=None):
 	from osgeo import gdal, ogr
 	gdal.UseExceptions()
 	ds = gdal.Open(path)
-	tmp = '/vsimem/ecoser_area.gpkg'
+	import uuid
+	tmp = f'/vsimem/ecoser_area_{uuid.uuid4().hex}.gpkg'
 	opts = gdal.VectorTranslateOptions(format='GPKG', dstSRS=ds.GetProjection(), layers=[layer] if layer else None,
 	                                   layerName='area', geometryType='PROMOTE_TO_MULTI')
 	gdal.VectorTranslate(tmp, area, options=opts)
@@ -156,3 +193,34 @@ def raster_codes(src, dst, mapping=None, dtype=np.int16):
 	if mapping:
 		codes = recode(codes, mapping)
 	return write_raster(dst, codes, gt, proj, NODATA_INT)
+
+
+def slope_percent(dem, like=None):
+	"""The slope (%) of the GeoTIFF DEM (a projected CRS in metres) as an array, with NaN on its NoData (gdal
+	DEMProcessing, Horn 1981). At the coarse pixel of a recipe (e.g. 100 m) the slope is lower than on the ground:
+	say so when the classes of slope of a table depend on it."""
+	from osgeo import gdal
+	gdal.UseExceptions()
+	import uuid
+	tmp = f'/vsimem/ecoser_slope_{uuid.uuid4().hex}.tif'
+	gdal.DEMProcessing(tmp, dem, 'slope', options=gdal.DEMProcessingOptions(slopeFormat='percent',
+	                                                                         computeEdges=True))
+	ds = gdal.Open(tmp)
+	band = ds.GetRasterBand(1)
+	arr = band.ReadAsArray().astype('float64')
+	nd = band.GetNoDataValue()
+	if nd is not None:
+		arr[arr == nd] = np.nan
+	ds = None
+	gdal.Unlink(tmp)
+	return arr
+
+
+def area_mean(path):
+	"""The mean of the valid pixels (not NoData nor NaN) of the GeoTIFF PATH."""
+	arr, _, _, nodata = read_raster(path)
+	a = arr.astype('float64')
+	ok = ~np.isnan(a) & ((a != nodata) if nodata is not None else True)
+	if not ok.any():
+		raise ValueError(f'{path}: no valid pixel')
+	return float(a[ok].mean())

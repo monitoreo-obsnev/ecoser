@@ -41,13 +41,20 @@ def _is_raster(path):
 	return str(path).lower().endswith(('.tif', '.tiff'))
 
 
-def invest_tables(r, folder):
-	"""The tables of the recipe R checked and written with only the columns of InVEST in FOLDER: {table: path}."""
+def invest_tables(r, folder, built=None):
+	"""The tables of the recipe R checked and written with only the columns of InVEST in FOLDER: {table: path}.
+	BUILT: the tables that ecoser derived (derive of the model), checked like the others."""
 	m = MODELS[r['model']]
 	os.makedirs(folder, exist_ok=True)
-	out = {}
+	built = built or {}
+	out = {k: v for k, v in built.items() if k not in m.TABLES}
 	for name, spec in m.TABLES.items():
-		path = tables.path_of(r['tables'][name])
+		if name in built:
+			path = built[name]
+		elif isinstance(r['tables'][name], dict):
+			raise ValueError(f'table {name!r} is built by ecoser, but the model did not build it')
+		else:
+			path = tables.path_of(r['tables'][name])
 		out[name] = path if spec.get('passthrough') else tables.for_invest(path, spec['columns'],
 		                                                                   os.path.join(folder, f'{name}.csv'))
 	return out
@@ -66,7 +73,10 @@ def run(recipe, workspace, update=True, log=print):
 	m = MODELS[r['model']]
 	os.makedirs(workspace, exist_ok=True)
 	paths = prepare(r, os.path.join(workspace, 'inputs'), log)
-	tabs = invest_tables(r, os.path.join(workspace, 'inputs'))
+	built = {}
+	if hasattr(m, 'derive'):
+		paths, built = m.derive(r, paths, os.path.join(workspace, 'inputs'), log)
+	tabs = invest_tables(r, os.path.join(workspace, 'inputs'), built)
 	args = m.args(r, paths, tabs, workspace)
 	model = importlib.import_module(m.MODULE)
 	problems = model.validate(args)

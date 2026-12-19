@@ -23,6 +23,15 @@ comandos.
   análisis de incertidumbre (`src/ecoser/tablas/`). No hay valores por defecto sin fuente.
 - **Modelos**: Annual Water Yield, Seasonal Water Yield (mensual: escorrentía rápida y flujo base), Carbon y Crop
   Production (percentil). Piloto: Andalucía.
+- **Número de curva de la norma española** (Seasonal Water Yield): con `biophysical: {cn: 52ic, kc: ..., practice: mean,
+  formula: exact}`, ecoser construye la tabla biofísica a partir de la **Tabla 2.3 de la Instrucción 5.2-IC** (Orden
+  FOM/298/2016, umbral de escorrentía P0 por uso de CORINE Land Cover, pendiente y grupo de suelo), con un cruce
+  documentado de los 44 usos de CORINE nivel 3 (`tablas/clc_52ic.csv`). Divide cada uso por pendiente (≥ 3 % o
+  < 3 %) con el DEM de la receta. Por defecto usa P0i, sin el coeficiente regional β de la norma (calibrado con
+  caudales punta, casi siempre mayor que 1): eso **sobrestima la escorrentía rápida y subestima la recarga**, y se puede
+  corregir con `beta:` (el βm de la región, con su fuente). También acepta una rejilla
+  de CN o de P0 (`cn: raster` con la entrada `cn` o `p0`). Con `alpha_m: precipitation` calcula
+  alpha_m = P(m−1)/P(anual) con la precipitación mensual de la receta (`recipes/andalucia_swy_52ic.yaml`).
 
 ```bash
 micromamba env create -f environment.yml && micromamba activate ecoser
@@ -63,7 +72,13 @@ files, runs them through the Python API of `natcap.invest`, and checks the resul
 without AI: a YAML recipe and the command line. Models: Annual Water Yield, Seasonal Water Yield (monthly quickflow and
 baseflow), Carbon and Crop Production. Every download goes through the latest release of `monitoreo`, which
 `ecoser run` installs first (unless `--no-update`); the inputs are masked to the outline of the study area.
-Parameter tables carry a source (DOI) and scope on every row. Status: skeleton (0.0.1). Documentation (in English):
+Parameter tables carry a source (DOI) and scope on every row. For Seasonal Water Yield, ecoser can build the curve
+numbers from Table 2.3 of the Spanish Instrucción 5.2-IC (runoff threshold P0 by CORINE land use, slope and soil
+group; `biophysical: {cn: 52ic, kc: ..., practice: mean, formula: exact}`, with a documented crosswalk from the 44
+CORINE level-3 classes; by default without the regional factor beta of the norm, calibrated on flood peaks and
+mostly above 1, which overestimates quickflow and underestimates recharge: give `beta:` to correct it), or from a raster of CN or P0
+(`cn: raster`), and alpha_m = P(m−1)/P(year) from the monthly precipitation of the recipe (`alpha_m: precipitation`).
+Status: skeleton (0.0.1). Documentation (in English):
 the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 Earth Engine computes with the project of the recipe (`project:`) or `EE_PROJECT`. Without either, it computes with

@@ -1,0 +1,45 @@
+clc,clc_name,code_52ic,land_use_52ic,note
+111,continuous urban fabric,11100,Tejido urbano continuo,
+112,discontinuous urban fabric,11200,Tejido urbano discontinuo,first use of 11200
+121,industrial or commercial units,12100,Zonas industriales y comerciales,first use of 12100 (not farms)
+122,road and rail networks and associated land,12200,"Redes viarias, ferroviarias y terrenos asociados",
+123,port areas,12300,Zonas portuarias,
+124,airports,12400,Aeropuertos,
+131,mineral extraction sites,13100,Zonas de extracción minera,
+132,dump sites,13200,Escombreras y vertederos,
+133,construction sites,13300,Zonas de construcción,
+141,green urban areas,14100,Zonas verdes urbanas,
+142,sport and leisure facilities,14200,Instalaciones deportivas y recreativas,"the level-3 row of the norm, equal to golf courses (14210, P0 79/32/18/13); other sport facilities (14220) have 53/23/14/10"
+211,non-irrigated arable land,21100,Tierras de labor en secano (cereales),"first use of 21100 (cereals); not nurseries, vegetables nor abandoned land"
+212,permanently irrigated land,21200,Terrenos regados permanentemente,21200
+213,rice fields,21300,Arrozales,
+221,vineyards,22100,Viñedos,
+222,fruit trees and berry plantations,22200,Frutales y plantaciones de bayas,"22200 has the values of irrigated orchards (22220); dryland orchards (22210, e.g. almonds) have lower P0"
+223,olive groves,22300,Olivares,
+231,pastures,23100,Prados y praderas,first use of 23100 (meadows); abandoned pastures have lower P0
+241,annual crops associated with permanent crops,24110,Cultivos anuales asociados con cultivos permanentes en secano,no 24100: dryland 24110 (most of 241 in Andalucía is dryland)
+242,complex cultivation patterns,24230,Mosaico de cultivos mixtos en secano y regadío,no 24200: mixed dryland and irrigated mosaic 24230
+243,"land principally occupied by agriculture, with significant areas of natural vegetation",24310,Mosaico de cultivos agrícolas en secano con espacios significativos de vegetación natural y seminatural,no 24300: dryland 24310
+244,agro-forestry areas,24400,Sistemas agroforestales,
+311,broad-leaved forest,31100,Frondosas,
+312,coniferous forest,31200,Bosques de coníferas,
+313,mixed forest,31300,Bosque mixto,
+321,natural grasslands,32122,Otros pastizales mediterráneos,Mediterranean grasslands 32122 (Andalucía); 32100 natural grasslands has P0 53/23/14/9
+322,moors and heathland,32200,Landas y matorrales mesófilas,
+323,sclerophyllous vegetation,32300,Vegetación esclerófila,
+324,transitional woodland-shrub,32400,Matorral boscoso de transición,"first use of 32400 (transitional woodland-shrub), not forest clearings"
+331,"beaches, dunes, sands",33110,Playas y dunas,"coastal beaches and dunes (P0 152, CN about 25): inland 331 is often ramblas (33120, P0 15/8/6/4, CN 77-93), e.g. in Almería and Granada; give a crosswalk of your own for inland areas"
+332,bare rocks,33200,Roquedo,
+333,sparsely vegetated areas,33300,Espacios con vegetación escasa,
+334,burnt areas,33400,Zonas quemadas,
+335,glaciers and perpetual snow,33500,Glaciares y nieves permanentes,
+411,inland marshes,41100,Humedales y zonas pantanosas,
+412,peat bogs,41200,Turberas y prados turbosos,
+421,salt marshes,42100,Marismas,
+422,salines,42200,Salinas,
+423,intertidal flats,42300,Zonas llanas intermareales,
+511,water courses,51100,Cursos de agua,
+512,water bodies,51210,Lagos y lagunas,no 51200: 51210 lakes and lagoons
+521,coastal lagoons,52100,Lagunas costeras,
+522,estuaries,52200,Estuarios,
+523,sea and ocean,52300,Mares y océanos,

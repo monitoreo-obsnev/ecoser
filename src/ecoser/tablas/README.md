@@ -15,5 +15,22 @@ published tables are listed in `tablas.json` with their SHA-256 (`ecoser tables`
 | `awy_biophysical_plantilla.csv` | Annual Water Yield | Kc medio anual (FAO-56, Allen et al. 1998); profundidad de raíz por bioma (Schenk & Jackson 2002, https://doi.org/10.1890/0012-9615(2002)072[0311:TGBOR]2.0.CO;2) |
 | `carbon_pools_plantilla.csv` | Carbon | ESA CCI Biomass (Santoro et al. 2021, https://doi.org/10.5194/essd-13-3927-2021) por estrato; raíz:tallo IPCC 2019; SoilGrids 2.0 `ocs` (Poggio et al. 2021, https://doi.org/10.5194/soil-7-217-2021) |
 | `swy_biophysical_plantilla.csv` | Seasonal Water Yield | CN por grupo hidrológico A-D: umbral de escorrentía P0 de Témez (1987) / Instrucción 5.2-IC con `prep.cn_from_p0`, o USDA NRCS TR-55; Kc mensual (FAO-56, Allen et al. 1998) |
+| `swy_kc_clc_plantilla.csv` | Seasonal Water Yield | Kc mensual por clase de CORINE (`lucode` = código CLC de nivel 3), para la tabla que ecoser construye con `cn: 52ic` o `cn: raster`: FAO-56 (Allen et al. 1998) sin estrés hídrico |
 | `swy_rain_events_plantilla.csv` | Seasonal Water Yield | días de lluvia por mes, de estaciones de AEMET |
 | `crop_landcover_plantilla.csv` | Crop Production | leyenda de EUCROPMAP (d'Andrimont et al. 2021, https://doi.org/10.1016/j.rse.2021.112708) o SIGPAC -> nombres de cultivo de InVEST |
+
+## Tablas de fuentes oficiales / Tables from official sources
+
+| Tabla | Qué es | Fuente |
+|---|---|---|
+| `norma_52ic_tabla23.csv` | Umbral de escorrentía inicial P0i (mm) por uso del suelo (CORINE Land Cover 2000 para España, nivel 5), práctica de cultivo (R: según la máxima pendiente; N: según las curvas de nivel), pendiente (≥ 3 % o < 3 %) y grupo hidrológico A-D; 176 filas transcritas del BOE y comprobadas (A ≥ B ≥ C ≥ D en todas) | Orden FOM/298/2016, Instrucción 5.2-IC Drenaje superficial, Tabla 2.3 (BOE n.º 60, 10-03-2016, pp. 18906-18910, [BOE-A-2016-2405](https://www.boe.es/eli/es/o/2016/02/15/fom298)); la corrección de errores BOE-A-2016-7256 no la modifica |
+| `clc_52ic.csv` | Cruce de los 44 usos de CORINE nivel 3 (Earth Engine `COPERNICUS/CORINE/V20/100m`) a un uso de la Tabla 2.3, con una nota donde la elección pierde detalle (regadío/secano, cereales/hortalizas) | elaboración de ecoser a partir de la nomenclatura de CORINE y de la Tabla 2.3 |
+
+Por defecto ecoser usa P0i sin el coeficiente regional β de la norma (P0 = P0i · β, Tabla 2.5 y Fig. 2.9, calibrado con
+caudales punta y casi siempre mayor que 1). Con β = 1 el P0 es menor y el CN mayor: se sobrestima la escorrentía rápida
+y se subestima la recarga. `beta:` en la tabla `biophysical` aplica el βm de la región (sin F_T), con su fuente en la
+receta. P0 pasa a CN con `formula: exact` (CN = 5080/(50,8 + P0), relación SCS en mm) o `temez` (CN = 5000/(50 + P0));
+difieren como mucho 0,4 CN, cerca de P0 = 50 mm. Los grupos de suelo A-D son los de la norma (Tabla 2.4, Fig. 2.7).
+/ By default ecoser uses P0i without the regional factor β of the norm (calibrated on flood peaks, mostly above 1),
+which overestimates quickflow and underestimates recharge; `beta:` applies the βm of the region. P0 becomes CN with
+`formula: exact` or `temez` (at most 0.4 CN apart).

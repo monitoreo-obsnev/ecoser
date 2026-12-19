@@ -15,8 +15,8 @@ cover   natural vegetation and other classes of mixed cover: Kc of each pixel fr
         its height h (FAO-56, chapter 9, Eq. 98-101):
 
             Kcb full = min(1.0 + 0.1 h, 1.20) + [0.04 (u2 - 2) - 0.004 (RHmin - 45)] (h / 3)^0.3        (100, 101)
-            Kcb      = Kc min + (Kcb full - Kc min) min(1, 2 fc, fc_eff^(1 / (1 + h)))                   (98)
-            Kc       = Fr Kcb + Ke
+            Kcb      = Kc min + (Fr Kcb full - Kc min) min(1, 2 fc, fc_eff^(1 / (1 + h)))                (98, 102)
+            Kc       = Kcb + Ke
 
         with Kc min = 0.15 (bare soil, FAO-56: 0.15-0.20), fc_eff = fc (the sun overhead, as FAO-56 Table 12, footnote
         21), Fr = 1 (no reduction for stomatal control, Eq. 102: give it where the leaf resistance is known) and Ke =
@@ -175,14 +175,15 @@ def kcb_full(h, u2=2.0, rhmin=45.0):
 
 def kc_cover(fc, h, kc_min=KC_MIN, ke=KE, u2=2.0, rhmin=45.0, fr=1.0):
 	"""Kc from the fraction of ground cover FC (0-1) and the height H (m) (FAO-56 Eq. 98 with fc_eff = fc, Eq.
-	100-101), times FR (Eq. 102, stomatal control), plus KE (evaporation of the soil). NaN where fc or h are NaN."""
+	100-101), with Kcb full times FR (Eq. 102, stomatal control: Kc min of bare soil is not reduced), plus KE
+	(evaporation of the soil). NaN where fc or h are NaN."""
 	fc = np.clip(np.asarray(fc, dtype='float64'), 0, 1)
 	h = np.clip(np.asarray(h, dtype='float64'), 0, None)
 	full = kcb_full(h, u2, rhmin)
 	with np.errstate(invalid='ignore', divide='ignore'):
 		dens = np.minimum(np.minimum(1.0, 2 * fc), np.where(fc > 0, fc ** (1 / (1 + h)), 0.0))
-	kcb = kc_min + np.maximum(full - kc_min, 0) * dens
-	return fr * kcb + ke
+	kcb = kc_min + np.maximum(fr * full - kc_min, 0) * dens
+	return kcb + ke
 
 
 def stomatal_factor(rl, u2, tmean, z=0.0):

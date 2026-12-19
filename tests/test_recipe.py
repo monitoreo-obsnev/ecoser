@@ -5,7 +5,7 @@ import pytest
 from ecoser import fetch, recipe
 
 HERE = os.path.dirname(__file__)
-AWY = os.path.join(HERE, '..', 'recipes', 'andalucia_awy.yaml')
+AWY = os.path.join(HERE, '..', 'src', 'ecoser', 'recipes', 'andalucia_awy.yaml')
 
 
 def test_example_recipe_loads_with_absolute_paths():
@@ -94,7 +94,7 @@ def test_connect_with_a_monitoreo_that_does_not_know_ecoser():
 	assert fetch.connect(s) is None and s.app is None
 
 
-SWY = os.path.join(HERE, '..', 'recipes', 'andalucia_swy.yaml')
+SWY = os.path.join(HERE, '..', 'src', 'ecoser', 'recipes', 'andalucia_swy.yaml')
 
 
 def test_swy_recipe_has_twelve_variables_per_monthly_input():

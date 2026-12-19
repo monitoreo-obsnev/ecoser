@@ -1,0 +1,337 @@
+"""Projects of the app: a folder of the user's data folder (~/ecoser/projects/NAME) with its recipe (recipe.yaml), the
+files that the user uploads (files/) and its runs (runs/YYYYmmdd-HHMMSS/: the recipe as it ran, the workspace of
+InVEST, the log and the status). A run is another process (job.py), so that the app stays responsive, a run can be
+cancelled, and a crash of GDAL or InVEST does not close the app. One run at a time: the quota of Earth Engine of the
+shared account belongs to everyone."""
+
+import datetime as _dt
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+DATA_ENV = 'ECOSER_DATA_DIR'
+SHARED_PROJECT = 'ee-ugr-default-project'  # the shared account of MonitorEO (its broker gives the credentials)
+RECIPES = Path(__file__).resolve().parent.parent / 'recipes'
+UPLOADS = ('.gpkg', '.geojson', '.json', '.tif', '.tiff', '.csv', '.yaml', '.yml', '.shp', '.shx', '.dbf', '.prj',
+           '.cpg', '.qmd')
+_PROCS = {}  # run folder -> Popen of the runs started by this server
+
+
+def data_dir():
+	"""The folder of the user's data (ECOSER_DATA_DIR, by default ~/ecoser), created if missing."""
+	d = Path(os.environ.get(DATA_ENV) or Path.home() / 'ecoser')
+	d.mkdir(parents=True, exist_ok=True)
+	return d
+
+
+def projects_dir():
+	d = data_dir() / 'projects'
+	d.mkdir(exist_ok=True)
+	return d
+
+
+def settings_path():
+	return data_dir() / 'settings.json'
+
+
+def settings():
+	"""The settings of the app: {'account': 'shared' | 'own', 'project': Earth Engine project of the user}."""
+	try:
+		return {'account': 'shared', 'project': '', **json.loads(settings_path().read_text(encoding='utf-8'))}
+	except (OSError, ValueError):
+		return {'account': 'shared', 'project': ''}
+
+
+def save_settings(s):
+	settings_path().write_text(json.dumps(s, indent=1), encoding='utf-8')
+
+
+def ee_project(s=None):
+	"""The Earth Engine project of the runs: the user's own, or None for the shared account of MonitorEO."""
+	s = s or settings()
+	if s.get('account') != 'own':
+		return None
+	return (s.get('project') or '').strip() or None
+
+
+def templates():
+	"""The example recipes shipped with ecoser: {name: path}."""
+	return {p.stem: p for p in sorted(RECIPES.glob('*.yaml'))}
+
+
+def safe_name(name):
+	"""NAME as the name of a folder: letters, digits, - and _, at most 60 characters. Raises ValueError if empty."""
+	out = re.sub(r'[^A-Za-z0-9_-]+', '_', str(name).strip()).strip('_')[:60]
+	if not out:
+		raise ValueError('give the project a name (letters, digits, - or _)')
+	return out
+
+
+def create(name, template):
+	"""A new project NAME from the example recipe TEMPLATE (a name of templates()). Returns its folder."""
+	folder = projects_dir() / safe_name(name)
+	if folder.exists():
+		raise ValueError(f'a project {folder.name!r} already exists')
+	src = templates().get(template)
+	if src is None:
+		raise ValueError(f"no example recipe {template!r} (one of {', '.join(templates())})")
+	(folder / 'files').mkdir(parents=True)
+	(folder / 'runs').mkdir()
+	text = src.read_text(encoding='utf-8')
+	head = (f'# Project {folder.name}, from the example recipe {template} of ecoser. Upload the local files of the\n'
+	        '# recipe in the app (they go to files/) and write their paths as files/<name>.\n')
+	(folder / 'recipe.yaml').write_text(head + text, encoding='utf-8')
+	return folder
+
+
+def projects():
+	"""The projects of the user: {name: folder}, sorted by name."""
+	return {p.name: p for p in sorted(projects_dir().iterdir()) if (p / 'recipe.yaml').exists()}
+
+
+def recipe_text(folder):
+	return (Path(folder) / 'recipe.yaml').read_text(encoding='utf-8')
+
+
+def save_recipe(folder, text):
+	"""Save the text of the recipe of the project FOLDER, if it is YAML (raises ValueError otherwise)."""
+	try:
+		data = yaml.safe_load(text)
+	except yaml.YAMLError as e:
+		raise ValueError(f'the recipe is not valid YAML: {e}') from e
+	if not isinstance(data, dict):
+		raise ValueError('the recipe must be a mapping of keys (model, area, crs, inputs...)')
+	(Path(folder) / 'recipe.yaml').write_text(text, encoding='utf-8')
+
+
+def save_upload(folder, filename, data):
+	"""Save an uploaded file in files/ of the project FOLDER, with a safe name. Returns its path relative to the
+	recipe (files/NAME), to write in the recipe."""
+	base = os.path.basename(str(filename).replace('\\', '/'))
+	stem, ext = os.path.splitext(base)
+	if ext.lower() not in UPLOADS:
+		raise ValueError(f"{base}: not a file the recipes use ({', '.join(UPLOADS)})")
+	name = safe_name(stem) + ext.lower()
+	(Path(folder) / 'files').mkdir(exist_ok=True)
+	(Path(folder) / 'files' / name).write_bytes(data)
+	return f'files/{name}'
+
+
+def missing_files(folder, r):
+	"""The local files of the recipe R (as yaml.safe_load gives it, paths relative to the project FOLDER) that do not
+	exist: [(what, path)]."""
+	out = []
+	base = Path(folder)
+
+	def exists(p):
+		return (Path(p) if os.path.isabs(p) else base / p).exists()
+	if isinstance(r.get('area'), str) and not exists(r['area']):
+		out.append(('area', r['area']))
+	for name, spec in (r.get('inputs') or {}).items():
+		if isinstance(spec, dict) and 'file' in spec and not exists(spec['file']):
+			out.append((f'input {name}', spec['file']))
+	return out
+
+
+def check(folder):
+	"""Every problem of the recipe of the project FOLDER that can be seen without Earth Engine: the recipe
+	(recipe.check), its local files and its tables (cli.problems). Returns (recipe or None, [problems])."""
+	from .. import cli, recipe as recipes
+	path = Path(folder) / 'recipe.yaml'
+	try:
+		raw = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
+	except yaml.YAMLError as e:
+		return None, [f'the recipe is not valid YAML: {e}']
+	problems = [f'{what}: no file {p} (upload it, or correct its path)' for what, p in missing_files(folder, raw)]
+	try:
+		r = recipes.load(str(path))
+	except recipes.RecipeError as e:
+		return None, str(e).split('; ') + problems
+	try:
+		problems += cli.problems(r)
+	except (ValueError, FileNotFoundError, KeyError) as e:
+		problems.append(str(e))
+	return r, problems
+
+
+def runs(folder):
+	"""The runs of the project FOLDER, newest first: [run folder]."""
+	d = Path(folder) / 'runs'
+	return sorted((p for p in d.iterdir() if p.is_dir()), reverse=True) if d.exists() else []
+
+
+def status(run):
+	"""The status of the run folder RUN: {'state': 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted', ...}.
+	A run that says running but whose process is gone (e.g. the computer restarted) is interrupted."""
+	s = _read_status(run)
+	if s.get('state') == 'running' and not _alive(run, s):
+		s = _read_status(run)  # it may have just written its final status
+		if s.get('state') == 'running':
+			s = {**s, 'state': 'interrupted'}
+	return s
+
+
+def _read_status(run):
+	try:
+		return json.loads((Path(run) / 'status.json').read_text(encoding='utf-8'))
+	except (OSError, ValueError):
+		return {'state': 'interrupted'}
+
+
+def _alive(run, s=None):
+	"""Whether the process of the run RUN is alive: the one this app started, or the pid in its status (a run that
+	goes on after the app was closed and opened again)."""
+	p = _PROCS.get(str(Path(run)))
+	if p is not None:
+		return p.poll() is None
+	pid = (s or _read_status(run)).get('pid')
+	return bool(pid) and pid_alive(int(pid))
+
+
+def pid_alive(pid):
+	"""Whether the process PID exists (without signalling it: os.kill(pid, 0) would end it on Windows)."""
+	if sys.platform == 'win32':
+		import ctypes
+		k = ctypes.windll.kernel32
+		h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+		if not h:
+			return False
+		code = ctypes.c_ulong()
+		ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+		k.CloseHandle(h)
+		return bool(ok) and code.value == 259  # STILL_ACTIVE
+	try:
+		os.kill(pid, 0)
+	except ProcessLookupError:
+		return False
+	except PermissionError:
+		return True
+	return True
+
+
+def active():
+	"""The run in progress, started by this app or by an earlier session of it, or None."""
+	for run, p in list(_PROCS.items()):
+		if p.poll() is not None:
+			del _PROCS[run]
+		elif status(run).get('state') == 'running':
+			return Path(run)
+	for folder in projects().values():
+		for run in runs(folder)[:3]:
+			if str(run) not in _PROCS and status(run).get('state') == 'running':
+				return run
+	return None
+
+
+def wait(run, timeout=None):
+	"""Wait for the process of RUN to end (its status may be final a moment before)."""
+	p = _PROCS.get(str(Path(run)))
+	if p is not None:
+		p.wait(timeout=timeout)
+
+
+def start(folder, project=None, update=True):
+	"""Start a run of the recipe of the project FOLDER in another process (job.py), with the Earth Engine project
+	PROJECT (None: the shared account of MonitorEO) and, if UPDATE, the latest release of monitoreo. The recipe of
+	the run is written with absolute paths and its project in the run folder. Returns the run folder."""
+	from .. import recipe as recipes
+	if active() is not None:
+		raise RuntimeError('a run is in progress: wait for it or cancel it (one run at a time)')
+	r = recipes.load(str(Path(folder) / 'recipe.yaml'))
+	if project:
+		r['project'] = project
+	else:
+		r.pop('project', None)  # the shared account
+	stamp = _dt.datetime.now().strftime('%Y%m%d-%H%M%S')
+	run = Path(folder) / 'runs' / stamp
+	k = 1
+	while run.exists():  # two runs in the same second
+		run = Path(folder) / 'runs' / f'{stamp}-{k}'
+		k += 1
+	run.mkdir(parents=True)
+	with open(run / 'recipe.yaml', 'w', encoding='utf-8') as f:
+		yaml.safe_dump(r, f, sort_keys=False, allow_unicode=True)
+	cmd = [sys.executable, '-m', 'ecoser.app.job', str(run / 'recipe.yaml'), str(run / 'workspace')]
+	if not update:
+		cmd.append('--no-update')
+	from .. import fetch
+	ee = bool(fetch.ee_inputs(r))  # a recipe of local files alone does not use Earth Engine
+	_write_status(run, {'state': 'running', 'started': _now(), 'earth_engine': ee,
+	                    'project': (project or SHARED_PROJECT) if ee else None, 'shared_account': ee and not project})
+	log = open(run / 'run.log', 'w', encoding='utf-8')
+	kw = {}
+	if sys.platform == 'win32':  # its own group, so that cancelling it does not reach the app
+		kw['creationflags'] = subprocess.CREATE_NEW_PROCESS_GROUP
+	else:
+		kw['start_new_session'] = True
+	env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+	if not project:
+		env.pop('EE_PROJECT', None)  # the shared account, as the app says: not a project of the environment
+	try:
+		p = _PROCS[str(run)] = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=str(run), env=env,
+		                                        **kw)
+	finally:
+		log.close()  # the child keeps its own handle
+	_write_status(run, {**_read_status(run), 'pid': p.pid})
+	return run
+
+
+def cancel(run):
+	"""Stop the run RUN and the processes it started, and mark it cancelled."""
+	s = _read_status(run)
+	p = _PROCS.get(str(Path(run)))
+	pid = p.pid if p is not None else s.get('pid')
+	if pid and _alive(run, s):
+		try:
+			if sys.platform == 'win32':  # the whole tree (pythonw has no console for CTRL_BREAK)
+				subprocess.run(['taskkill', '/T', '/F', '/PID', str(pid)], capture_output=True, timeout=60)
+			else:
+				os.killpg(int(pid), signal.SIGTERM)
+				end = _dt.datetime.now() + _dt.timedelta(seconds=20)
+				while _alive(run, s) and _dt.datetime.now() < end:
+					if p is not None:
+						p.poll()
+					time.sleep(0.2)
+				if _alive(run, s):
+					os.killpg(int(pid), signal.SIGKILL)
+		except (OSError, subprocess.SubprocessError):
+			pass
+	if p is not None:
+		try:
+			p.wait(timeout=20)
+		except subprocess.TimeoutExpired:
+			pass
+	_write_status(run, {**_read_status(run), 'state': 'cancelled', 'ended': _now()})
+
+
+def log_tail(run, lines=200):
+	"""The last LINES lines of the log of RUN."""
+	try:
+		with open(Path(run) / 'run.log', encoding='utf-8', errors='replace') as f:
+			return ''.join(f.readlines()[-lines:])
+	except OSError:
+		return ''
+
+
+def delete_run(run):
+	if status(run).get('state') == 'running' or _alive(run):
+		raise RuntimeError('the run is still running: cancel it first, or wait a moment')
+	shutil.rmtree(run)
+
+
+def _write_status(run, s):
+	tmp = Path(run) / 'status.json.tmp'
+	tmp.write_text(json.dumps(s, indent=1, default=str), encoding='utf-8')
+	os.replace(tmp, Path(run) / 'status.json')
+
+
+def _now():
+	return _dt.datetime.now().isoformat(timespec='seconds')

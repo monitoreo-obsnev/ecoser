@@ -21,15 +21,17 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+app = ["streamlit>=1.68", "pywebview>=5"]  # the desktop app (environment.yml has them)
 
 [project.scripts]
 ecoser = "ecoser.cli:main"
+ecoser-app = "ecoser.app.launcher:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-ecoser = ["tablas/*"]
+ecoser = ["tablas/*", "recipes/*.yaml", "app/assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

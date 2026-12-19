@@ -103,3 +103,12 @@ def test_expand_cover(tmp_path):
 	assert float(r['323100']['kc_6']) == 0.6 and float(r['323100']['kc_7']) == 0.3 and r['323100']['cn_b'] == '70'
 	assert 'Eq. 98' in r['323100']['source'] and 'Carlson' in r['323100']['source']
 	assert r['223199']['kc_1'] == '0.5' and r['223199']['source'] == 'CN: x; Kc: FAO'
+
+
+def test_fr_reduces_kcb_full_not_bare_soil():
+	from ecoser import kc
+	import numpy as np
+	bare = kc.kc_cover(np.array([0.0]), np.array([3.0]), fr=0.64)
+	assert abs(bare[0] - (kc.KC_MIN + kc.KE)) < 1e-9  # FAO-56 Eq. 98 and 102: Fr scales Kcb full only
+	full = kc.kc_cover(np.array([1.0]), np.array([3.0]), fr=0.64)
+	assert abs(full[0] - (0.64 * kc.kcb_full(3.0) + kc.KE)) < 1e-9

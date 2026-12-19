@@ -26,17 +26,9 @@ def main(argv=None):
 	a = p.parse_args(argv)
 	try:
 		if a.command == 'check':
-			r = recipes.load(a.recipe)
-			from .models import MODELS
-			problems = []
-			for name, spec in MODELS[r['model']].TABLES.items():
-				t = r['tables'][name]
-				if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
-					problems += [f'{name}: {x}' for x in _check_built(t)]
-					continue
-				problems += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(t)), spec['columns'])]
-			print('\n'.join(problems) or 'OK')
-			return 1 if problems else 0
+			out = problems(recipes.load(a.recipe))
+			print('\n'.join(out) or 'OK')
+			return 1 if out else 0
 		if a.command == 'plan':
 			print(json.dumps(fetch.monitoreo_recipe(recipes.load(a.recipe)), indent=1))
 			return 0
@@ -46,9 +38,9 @@ def main(argv=None):
 			print(json.dumps(out, indent=1, default=str))
 			return 0
 		if a.command == 'tables':
-			problems = tables.verify()
-			print('\n'.join(problems) or 'OK')
-			return 1 if problems else 0
+			found = tables.verify()
+			print('\n'.join(found) or 'OK')
+			return 1 if found else 0
 		if a.command == 'update':
 			from . import update
 			print(update.ensure_latest())
@@ -56,6 +48,20 @@ def main(argv=None):
 	except (recipes.RecipeError, ValueError, FileNotFoundError, RuntimeError) as e:
 		print(f'error: {e}', file=sys.stderr)
 		return 2
+
+
+def problems(r):
+	"""The problems of the tables of the loaded recipe R (a list of texts; empty if none), without Earth Engine: what
+	ecoser check prints, and the app shows."""
+	from .models import MODELS
+	out = []
+	for name, spec in MODELS[r['model']].TABLES.items():
+		t = r['tables'][name]
+		if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
+			out += [f'{name}: {x}' for x in _check_built(t)]
+			continue
+		out += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(t)), spec['columns'])]
+	return out
 
 
 def _check_built(t):

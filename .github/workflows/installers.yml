@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-13, ubuntu-latest]   # Apple Silicon, Intel and Linux
+        os: [macos-latest, macos-15-intel, ubuntu-latest]   # Apple Silicon, Intel and Linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -45,7 +45,6 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:8650/_stcore/health && exit 0; sleep 2; done; exit 1
       - name: The window of the app (macOS)
         if: runner.os == 'macOS'
-        continue-on-error: true   # the runners have a desktop session, but WebKit may not draw there
         run: ECOSER_DATA_DIR="$RUNNER_TEMP/data2" "$ECOSER_HOME/env/bin/python" -s -m ecoser.app.launcher --test-window --no-update
 
   windows:
@@ -79,6 +78,5 @@ jobs:
           for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-WebRequest -UseBasicParsing http://localhost:8650/_stcore/health).StatusCode -eq 200) { exit 0 } } catch {}; Start-Sleep 2 }
           exit 1
       - name: The window of the app (Edge WebView2)
-        continue-on-error: true
         shell: cmd
         run: set "ECOSER_DATA_DIR=%RUNNER_TEMP%\data2" && "%USERPROFILE%\ecoser\env\python.exe" -s -m ecoser.app.launcher --test-window --no-update

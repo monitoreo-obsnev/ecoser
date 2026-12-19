@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from ecoser.models import MODELS
@@ -60,7 +62,7 @@ def test_args_swy_writes_the_month_tables(tmp_path):
 	assert a['user_defined_local_recharge'] is False and a['monthly_alpha'] is False
 	with open(a['precip_raster_table'], newline='') as f:
 		rows = list(csv.DictReader(f))
-	assert [int(r['month']) for r in rows] == list(range(1, 13)) and rows[0]['path'] == '/precipitation_1.tif'
+	assert [int(r['month']) for r in rows] == list(range(1, 13)) and rows[0]['path'] == os.path.abspath('/precipitation_1.tif')
 
 
 def test_args_swy_takes_a_local_month_table(tmp_path):

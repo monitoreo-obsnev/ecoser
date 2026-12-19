@@ -131,17 +131,27 @@ def save_recipe(folder, text):
 	(Path(folder) / 'recipe.yaml').write_text(text, encoding='utf-8')
 
 
-def save_upload(folder, filename, data):
-	"""Save an uploaded file in files/ of the project FOLDER, with a safe name. Returns its path relative to the
-	recipe (files/NAME), to write in the recipe."""
+def upload_name(filename):
+	"""The path relative to the recipe (files/NAME) of an uploaded file FILENAME: its name made safe. Raises
+	ValueError if it is not a file the recipes use, or its name has no letter or digit."""
 	base = os.path.basename(str(filename).replace('\\', '/'))
 	stem, ext = os.path.splitext(base)
 	if ext.lower() not in UPLOADS:
 		raise ValueError(f"{base}: not a file the recipes use ({', '.join(UPLOADS)})")
-	name = safe_name(stem) + ext.lower()
-	(Path(folder) / 'files').mkdir(exist_ok=True)
-	(Path(folder) / 'files' / name).write_bytes(data)
+	try:
+		name = safe_name(stem) + ext.lower()
+	except ValueError:
+		raise ValueError(f'{base}: give the file a name with letters (a-z) or digits')
 	return f'files/{name}'
+
+
+def save_upload(folder, filename, data):
+	"""Save an uploaded file in files/ of the project FOLDER, with a safe name (upload_name). Returns its path
+	relative to the recipe (files/NAME), to write in the recipe."""
+	rel = upload_name(filename)
+	(Path(folder) / 'files').mkdir(exist_ok=True)
+	(Path(folder) / rel).write_bytes(data)
+	return rel
 
 
 def missing_files(folder, r):

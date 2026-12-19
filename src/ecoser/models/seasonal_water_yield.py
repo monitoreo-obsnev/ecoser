@@ -216,9 +216,7 @@ def _kc_fao56(bio, paths, lulc, codes, table, gt, proj, folder, log):
 	cover_classes = [c for c, r in classes.items() if r['method'] == 'cover']
 	is_cover = valid & np.isin(lulc, cover_classes)
 	h = _grid(paths['canopy_height'], 'canopy_height', lulc.shape, gt, proj)
-	table_m = month_table(paths, 'ndvi', folder)
-	with open(table_m, newline='', encoding='utf-8') as f:
-		months = {int(r['month']): r['path'] for r in csv.DictReader(f)}
+	months = month_paths(month_table(paths, 'ndvi', folder))
 	ndvi = np.stack([_grid(months[m], f'ndvi (month {m})', lulc.shape, gt, proj) for m in MONTHS])
 	inside = ndvi[:, is_cover]
 	soil = kcs.ndvi_level(bio['ndvi_soil'], inside)
@@ -275,9 +273,7 @@ def alpha_table(paths, folder):
 	"""The CSV month,alpha of alpha_m = P(m-1) / P(year), from the mean of each monthly raster of precipitation over
 	its valid pixels (those inside the area once masked)."""
 	from .. import prep
-	table = month_table(paths, 'precipitation', folder)
-	with open(table, newline='', encoding='utf-8') as f:
-		rows = {int(r['month']): r['path'] for r in csv.DictReader(f)}
+	rows = month_paths(month_table(paths, 'precipitation', folder))
 	alpha = prep.monthly_alpha([prep.area_mean(rows[m]) for m in MONTHS])
 	out = os.path.join(folder, 'monthly_alpha.csv')
 	with open(out, 'w', newline='', encoding='utf-8') as f:
@@ -285,6 +281,36 @@ def alpha_table(paths, folder):
 		w.writerow(['month', 'alpha'])
 		for m in MONTHS:
 			w.writerow([m, round(alpha[m], 6)])
+	return out
+
+
+def month_paths(table):
+	"""{month: raster} of the CSV month,path TABLE, its relative paths made absolute against the folder of the table
+	(as InVEST reads them)."""
+	base = os.path.dirname(os.path.abspath(table))
+	with open(table, newline='', encoding='utf-8-sig') as f:
+		rows = list(csv.DictReader(f))
+	out = {}
+	for r in rows:
+		r = {str(k).strip().lower(): v for k, v in r.items()}
+		p = str(r.get('path') or '').strip()
+		out[int(r['month'])] = p if os.path.isabs(p) else os.path.join(base, p)
+	return out
+
+
+def month_problems(table):
+	"""The problems of the CSV month,path TABLE of a local monthly input: its columns, its twelve months and the
+	rasters it lists."""
+	try:
+		months = month_paths(table)
+	except (OSError, KeyError, ValueError, TypeError) as e:
+		return [f'{table}: not a table month,path ({e})']
+	out = []
+	if sorted(months) != list(MONTHS):
+		out.append(f'{table}: it needs the months 1 to 12, once each')
+	missing = [os.path.basename(p) for p in months.values() if not os.path.exists(p)]
+	if missing:
+		out.append(f"{table}: rasters not found (relative paths are to the folder of the table): {', '.join(missing)}")
 	return out
 
 

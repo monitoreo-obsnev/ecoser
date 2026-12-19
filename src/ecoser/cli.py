@@ -81,6 +81,11 @@ def problems(r):
 			continue
 		p = tables.path_of(t)
 		out += [f'{name}: {x}' for x in tables.check(tables.read(p), spec['columns'], strict=tables.is_ecoser(p))]
+	for name, spec in MODELS[r['model']].INPUTS.items():  # a local monthly input: a table month,path of rasters
+		f = ((r.get('inputs') or {}).get(name) or {}).get('file')
+		if spec.get('monthly') and f and str(f).lower().endswith('.csv') and os.path.exists(f):
+			from .models.seasonal_water_yield import month_problems
+			out += [f'input {name}: {x}' for x in month_problems(f)]
 	return out
 
 

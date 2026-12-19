@@ -585,16 +585,20 @@ def _recipe_form(folder):
 				           'account can read; MonitorEO downloads it on the grid of the recipe. Cite it with the '
 				           'results, and check that its unit is the one the model needs.')
 			elif how == 'file':
+				chosen = _upload_here(folder, name, sources.upload_exts(spec), sources.file_exts(spec))
 				files = sources.project_files(folder, sources.file_exts(spec))
 				if current and 'file' in current and current['file'] not in files:
 					files = [current['file']] + files
+				if chosen:  # the selectbox below shows it: first, and its value set before it is drawn
+					files = [chosen] + [p for p in files if p != chosen]
+					st.session_state[key + 'file_' + name] = chosen
 				if files:
 					f = st.selectbox('File', files, key=key + 'file_' + name,
-					                 index=files.index(current['file']) if current and current.get('file') in files
-					                 else 0)
+					                 index=0 if chosen else files.index(current['file'])
+					                 if current and current.get('file') in files else 0)
 					r['inputs'][name] = {'file': f}
 				else:
-					st.warning('Upload the file first (on the right).')
+					st.warning('Upload the file just above.')
 					r['inputs'].pop(name, None)
 			else:
 				r['inputs'].pop(name, None)
@@ -611,12 +615,19 @@ def _recipe_form(folder):
 		if current is not None and current not in values:
 			values.insert(0, current)
 			labels.insert(0, sources.label_built(current) if isinstance(current, dict) else f'{current} (in the YAML)')
+		up_key = key + 'tab_' + name
+		new = _upload_here(folder, name, ('.csv',), ('.csv',))
+		if new:  # the selectbox below shows it: first, and its value set before it is drawn
+			lab = labels[values.index(new)] if new in values else f'{new} (my table)'
+			pairs = [(v, la) for v, la in zip(values, labels) if v != new]
+			values, labels = [new] + [v for v, _ in pairs], [lab] + [la for _, la in pairs]
+			st.session_state[up_key] = lab
 		if not values:
 			st.warning(f'{name}: upload a table with the columns {", ".join(spec["columns"])}.')
 			continue
 		i = labels.index(st.selectbox(f'{name} (columns {", ".join(spec["columns"])})', labels,
-		                              index=values.index(current) if current in values else 0,
-		                              key=key + 'tab_' + name))
+		                              index=0 if new else values.index(current) if current in values else 0,
+		                              key=up_key))
 		r['tables'][name] = values[i]
 	if m.PARAMETERS:
 		st.markdown('**Parameters**')
@@ -643,6 +654,43 @@ def _recipe_form(folder):
 	if st.button('Save the recipe', type='primary', disabled=r == raw, key=key + 'save'):
 		sources.write(folder, r)
 		st.rerun()
+
+
+def _upload_here(folder, name, exts, pick_exts):
+	"""An uploader for the input or table NAME: saves its files in files/ (each upload once) and returns the one to
+	choose (files/NAME) when it has just been saved, else None. EXTS: the extensions it takes; PICK_EXTS: those of
+	the file to choose (the .shp of a shapefile and its .shx, .dbf, .prj)."""
+	several = len(exts) > len(pick_exts)
+	ups = st.file_uploader(f"Upload {'the files' if several else 'a file'} of {name} ({', '.join(exts)})",
+	                       type=[e.lstrip('.') for e in exts], accept_multiple_files=several,
+	                       key=f'upl_{folder.name}_{name}')
+	ups = [u for u in (ups if several else [ups]) if u is not None]
+	done = st.session_state.setdefault('saved_uploads', set())
+	new = []
+	for up in ups:
+		if (folder.name, up.file_id) in done:
+			continue
+		done.add((folder.name, up.file_id))  # once, also when it cannot be saved (its error is said once)
+		try:
+			target = projects.upload_name(up.name)
+			if (Path(folder) / target).exists():
+				st.warning(f'{target} was there: replaced by {up.name} (the inputs that use it get the new file).')
+			new.append(projects.save_upload(folder, up.name, up.getvalue()))
+			if Path(new[-1]).name != up.name:
+				st.caption(f'{up.name} saved as {new[-1]}' + (' (a table month,path must list it by this name)'
+				                                              if several and '.csv' in exts else ''))
+		except ValueError as e:
+			st.error(str(e))
+	chosen = sources.pick_upload(new, pick_exts)
+	if new and chosen is None:  # a shapefile completed later: its .shp is in files/ already
+		chosen = sources.pick_upload([f'files/{Path(p).stem}{e}' for p in new for e in pick_exts
+		                              if (Path(folder) / 'files' / f'{Path(p).stem}{e}').exists()], pick_exts)
+	if new and chosen is None:
+		st.warning(f"Saved {', '.join(new)}; upload also the file with {' or '.join(pick_exts)}.")
+	elif chosen:
+		st.success(f'Saved as {chosen}' + (f" (with {', '.join(p for p in new if p != chosen)})"
+		                                   if len(new) > 1 else '') + ': chosen below; save the recipe.')
+	return chosen
 
 
 def _inputs_table(r):

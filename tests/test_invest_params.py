@@ -1,6 +1,7 @@
 """Import of the parameters of InVEST Workbench (invest_params), with parameter sets written by natcap.invest."""
 
 import json
+import os
 
 import numpy as np
 import pytest
@@ -85,9 +86,12 @@ def test_seasonal_water_yield_and_the_old_format(tmp_path):
 	assert r['parameters'] == {'threshold_flow_accumulation': 1000, 'alpha_m': '1/12', 'beta_i': 1, 'gamma': 1.0,
 	                           'flow_dir_algorithm': 'MFD'}
 	aoi = str(tmp_path / 'aoi.shp')  # relative: to the folder of the parameters, even if it is not there
-	assert r['inputs']['precipitation'] == {'file': '/nowhere/precip.csv'} and r['area'] == aoi
+	# /nowhere/precip.csv is a path of macOS or Linux: on Windows, a path of another system, kept by its name
+	precip = 'precip.csv' if os.name == 'nt' else '/nowhere/precip.csv'
+	assert r['inputs']['precipitation'] == {'file': precip} and r['area'] == aoi
 	assert 'ecoser does not run Seasonal Water Yield with climate zones of your own: it was left out' in notes
-	assert notes[-1] == f'files not found on this computer (upload them in the step Recipe): /nowhere/precip.csv, {aoi}'
+	assert notes[-1] == ('files not found on this computer (upload them in the step Recipe): '
+	                     + ', '.join(sorted([precip, aoi])))
 
 
 def test_not_a_parameter_set(tmp_path):

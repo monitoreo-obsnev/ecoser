@@ -26,7 +26,10 @@ def main(argv=None):
 	a = p.parse_args(argv)
 	try:
 		if a.command == 'check':
-			out = problems(recipes.load(a.recipe))
+			r = recipes.load(a.recipe)
+			out = problems(r)
+			for w in warnings(r):
+				print(f'warning: {w}', file=sys.stderr)
 			print('\n'.join(out) or 'OK')
 			return 1 if out else 0
 		if a.command == 'plan':
@@ -60,7 +63,27 @@ def problems(r):
 		if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
 			out += [f'{name}: {x}' for x in _check_built(t)]
 			continue
-		out += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(t)), spec['columns'])]
+		p = tables.path_of(t)
+		out += [f'{name}: {x}' for x in tables.check(tables.read(p), spec['columns'], strict=tables.is_ecoser(p))]
+	return out
+
+
+def warnings(r, built_only=False):
+	"""What the tables of the user of the loaded recipe R lack to say where their values come from (tables.warnings):
+	they run, but their results cannot be traced to their values. A list of texts. BUILT_ONLY: only those of the
+	tables a built table starts from (the Kc of the user), which the run does not read itself."""
+	from .models import MODELS
+	out = []
+	for name, spec in MODELS[r['model']].TABLES.items():
+		t = r['tables'].get(name)
+		if isinstance(t, dict) and t.get('kc') and t['kc'] != 'fao56':
+			name, t = f'{name}: kc', t['kc']
+		elif not isinstance(t, str) or spec.get('passthrough') or built_only:
+			continue
+		try:
+			out += [f'{name}: {x}' for x in tables.warnings(tables.read(tables.path_of(t)))]
+		except (OSError, ValueError):
+			pass  # problems says it
 	return out
 
 
@@ -79,8 +102,9 @@ def _check_built(t):
 		except ValueError as e:
 			return [f'kc: {e}']
 	else:
-		rows = tables.read(tables.path_of(t['kc']))
-	out = [f'kc: {x}' for x in tables.check(rows, cols)]
+		p = tables.path_of(t['kc'])
+		rows = tables.read(p)
+	out = [f'kc: {x}' for x in tables.check(rows, cols, strict=t.get('kc') != 'fao56' and tables.is_ecoser(p))]
 	if t.get('cn') == '52ic' and not out:
 		crosswalk = tables.path_of(t['crosswalk']) if t.get('crosswalk') else cn52ic.CROSSWALK
 		try:

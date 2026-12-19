@@ -58,7 +58,7 @@ def test_biophysical_rows_have_sources(tmp_path):
 	assert float(r['5121']['cn_d']) == 100  # water: P0 = 0
 	assert all('Tabla 2.3' in x['source'] and 'test values' in x['source'] for x in rows)
 	cols = ['lucode'] + [f'cn_{g}' for g in cn52ic.GROUPS] + [f'kc_{m}' for m in range(1, 13)]
-	assert tables.check(rows, cols) == []
+	assert tables.check(rows, cols, strict=True) == []
 
 
 def test_biophysical_needs_kc_of_every_class(tmp_path):

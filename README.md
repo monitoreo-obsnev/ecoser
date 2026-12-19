@@ -21,7 +21,9 @@ comandos.
 - **Solo cuenta el área de estudio**: la rejilla de monitoreo cubre el rectángulo del área, y ecoser pone NoData fuera
   de su contorno antes de InVEST. Los vectores se reproyectan al CRS de la receta.
 - **Las tablas de parámetros son el producto científico**: cada fila con su fuente (DOI) y su ámbito, y rangos para el
-  análisis de incertidumbre (`src/ecoser/tablas/`). No hay valores por defecto sin fuente.
+  análisis de incertidumbre (`src/ecoser/tablas/`). No hay valores por defecto sin fuente. Una tabla tuya tal como la
+  lee InVEST (de un proyecto del Workbench, por ejemplo) se acepta como está, con un aviso si le faltan `source` y
+  `scope`.
 - **Modelos**: Annual Water Yield, Seasonal Water Yield (mensual: escorrentía rápida y flujo base), Carbon y Crop
   Production (percentil). Piloto: Andalucía.
 - **Número de curva de la norma española** (Seasonal Water Yield): con `biophysical: {cn: 52ic, kc: ..., practice: mean,
@@ -110,6 +112,12 @@ Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. 
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
 
+### 0.3.0 (2026-12-19)
+
+- Las tablas de InVEST se aceptan como están: nombres de columna en mayúsculas o minúsculas, separadas por comas,
+  punto y coma o tabuladores, con o sin el BOM de Excel; sin `source` y `scope` se ejecutan con un aviso (en *Check* de la app, en
+  `ecoser check` y en el registro y `ecoser_run.json` de la ejecución). Las tablas de ecoser siguen exigiéndolos.
+
 ### 0.2.0 (2026-12-19)
 
 - App: el paso **Área y periodo de estudio** tras crear un proyecto, con un mapa: polígonos dibujados, cuencas de
@@ -152,7 +160,8 @@ files, runs them through the Python API of `natcap.invest`, and checks the resul
 without AI: a YAML recipe and the command line. Models: Annual Water Yield, Seasonal Water Yield (monthly quickflow and
 baseflow), Carbon and Crop Production. Every download goes through the latest release of `monitoreo`, which
 `ecoser run` installs first (unless `--no-update`); the inputs are masked to the outline of the study area.
-Parameter tables carry a source (DOI) and scope on every row. For Seasonal Water Yield, ecoser can build the curve
+Parameter tables carry a source (DOI) and scope on every row; a table of yours as InVEST reads it is accepted as it
+is, with a warning when it lacks them. For Seasonal Water Yield, ecoser can build the curve
 numbers from Table 2.3 of the Spanish Instrucción 5.2-IC (runoff threshold P0 by CORINE land use, slope and soil
 group; `biophysical: {cn: 52ic, kc: ..., practice: mean, formula: exact}`, with a documented crosswalk from the 44
 CORINE level-3 classes; by default without the regional factor beta of the norm, calibrated on flood peaks and
@@ -199,6 +208,12 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.3.0 (2026-12-19)*
+
+- Tables of InVEST are accepted as they are: column names in any case, separated by commas, semicolons or tabs, with or
+  without the BOM of Excel; without `source` and `scope` they run with a warning (in *Check*, in `ecoser check` and in
+  the log and `ecoser_run.json` of the run). The tables of ecoser itself still need them.
 
 *0.2.0 (2026-12-19)*
 

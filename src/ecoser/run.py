@@ -41,9 +41,10 @@ def _is_raster(path):
 	return str(path).lower().endswith(('.tif', '.tiff'))
 
 
-def invest_tables(r, folder, built=None):
+def invest_tables(r, folder, built=None, log=None):
 	"""The tables of the recipe R checked and written with only the columns of InVEST in FOLDER: {table: path}.
-	BUILT: the tables that ecoser derived (derive of the model), checked like the others."""
+	BUILT: the tables that ecoser derived (derive of the model), checked like the others. LOG gets the warnings of
+	the tables without sources."""
 	m = MODELS[r['model']]
 	os.makedirs(folder, exist_ok=True)
 	built = built or {}
@@ -56,7 +57,7 @@ def invest_tables(r, folder, built=None):
 		else:
 			path = tables.path_of(r['tables'][name])
 		out[name] = path if spec.get('passthrough') else tables.for_invest(path, spec['columns'],
-		                                                                   os.path.join(folder, f'{name}.csv'))
+		                                                                   os.path.join(folder, f'{name}.csv'), log)
 	return out
 
 
@@ -76,7 +77,15 @@ def run(recipe, workspace, update=True, log=print):
 	built = {}
 	if hasattr(m, 'derive'):
 		paths, built = m.derive(r, paths, os.path.join(workspace, 'inputs'), log)
-	tabs = invest_tables(r, os.path.join(workspace, 'inputs'), built)
+	said = []
+
+	def keep(text):
+		said.append(text)
+		log(text)
+	from . import cli
+	for w in cli.warnings(r, built_only=True):  # the Kc of the user behind a built table
+		keep(f'warning: {w}')
+	tabs = invest_tables(r, os.path.join(workspace, 'inputs'), built, keep)
 	args = m.args(r, paths, tabs, workspace)
 	model = importlib.import_module(m.MODULE)
 	problems = model.validate(args)
@@ -84,7 +93,8 @@ def run(recipe, workspace, update=True, log=print):
 		raise ValueError('InVEST: ' + '; '.join(f"{', '.join(keys)}: {msg}" for keys, msg in problems))
 	with open(os.path.join(workspace, 'ecoser_run.json'), 'w', encoding='utf-8') as f:
 		json.dump({'ecoser': __version__, 'monitoreo': _version('monitoreo'), 'monitoreo_before_update': before,
-		           'natcap.invest': _version('natcap.invest'), 'model': r['model'], 'args': args}, f, indent=1,
+		           'natcap.invest': _version('natcap.invest'), 'model': r['model'], 'args': args,
+		           'warnings': said}, f, indent=1,
 		          default=str)
 	return model.execute(args)
 

@@ -4,7 +4,7 @@
 cff-version: 1.2.0
 message: "Si usas ecoser, cítalo así. / If you use ecoser, please cite it as below."
 type: software
-title: "ecoser"
+title: "ecoser: ecosystem services models using remote sensing data"
 abstract: >-
   ecoser prepares the inputs of some InVEST models (Carbon, Annual Water Yield, Seasonal Water Yield, Crop
   Production) with the data that MonitorEO downloads from Google Earth Engine and with local files, runs them through

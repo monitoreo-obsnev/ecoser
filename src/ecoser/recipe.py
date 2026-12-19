@@ -52,8 +52,15 @@ def load(recipe):
 				spec['file'] = os.path.join(base, spec['file'])
 		if isinstance(r['area'], str) and not os.path.isabs(r['area']):
 			r['area'] = os.path.join(base, r['area'])
-		for name, t in (r.get('tables') or {}).items():  # a table next to the recipe wins over one of tablas/
-			if not os.path.isabs(t) and os.path.exists(os.path.join(base, t)):
+		r['tables'] = dict(r.get('tables') or {})
+		for name, t in list(r['tables'].items()):  # a table next to the recipe wins over one of tablas/
+			if isinstance(t, dict):  # a table built by ecoser: its own tables (kc, crosswalk) are files too
+				t = r['tables'][name] = dict(t)
+				for k, v in t.items():
+					if (k in ('kc', 'crosswalk') and isinstance(v, str) and not os.path.isabs(v)
+					        and os.path.exists(os.path.join(base, v))):
+						t[k] = os.path.join(base, v)
+			elif not os.path.isabs(t) and os.path.exists(os.path.join(base, t)):
 				r['tables'][name] = os.path.join(base, t)
 	return r
 
@@ -98,6 +105,13 @@ def check(r):
 	for name in m.required_tables(r.get('parameters') or {}):
 		if name not in (r.get('tables') or {}):
 			out.append(f'table {name!r} is required by {model}')
+	for name, t in (r.get('tables') or {}).items():
+		if isinstance(t, dict) and not hasattr(m, 'derive'):
+			out.append(f'table {name!r}: {model} cannot build its tables, give a file')
+		elif not isinstance(t, (str, dict)):
+			out.append(f'table {name!r}: give a file of tablas/ or a path')
+	if hasattr(m, 'check'):
+		out += m.check(r)
 	return out
 
 

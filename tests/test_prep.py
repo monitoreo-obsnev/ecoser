@@ -49,8 +49,39 @@ def test_pawc_per_pixel_depth():
 
 
 def test_cn_from_p0():
-	# P0 = 0 -> CN 100; P0 = 50 mm -> CN 50
-	assert prep.cn_from_p0([0, 50]).tolist() == pytest.approx([100, 50])
+	# Témez: P0 = 0 -> CN 100; P0 = 50 mm -> CN 50. Exact SCS in mm: P0 = 50.8 mm (2 in, S = 10 in) -> CN 50
+	assert prep.cn_from_p0([0, 50], 'temez').tolist() == pytest.approx([100, 50])
+	assert prep.cn_from_p0([0, 50.8], 'exact').tolist() == pytest.approx([100, 50])
+	assert abs(prep.cn_from_p0(30, 'exact') - prep.cn_from_p0(30, 'temez')) < 1
+	with pytest.raises(ValueError, match='formula'):
+		prep.cn_from_p0(10, 'other')
+
+
+def test_slope_class():
+	out = prep.slope_class(np.array([0.0, 2.99, 3.0, 40.0, np.nan]))
+	assert out.tolist() == [0, 0, 1, 1, prep.NODATA_INT]
+
+
+def test_monthly_alpha_is_previous_month_share():
+	p = np.arange(1, 13, dtype=float)  # January 1 ... December 12
+	a = prep.monthly_alpha(p)
+	assert sum(a.values()) == pytest.approx(1)
+	assert a[1] == pytest.approx(12 / 78) and a[2] == pytest.approx(1 / 78)
+	with pytest.raises(ValueError):
+		prep.monthly_alpha(np.zeros(12))
+
+
+def test_slope_percent_of_a_plane(tmp_path):
+	pytest.importorskip('osgeo')
+	from osgeo import osr
+	srs = osr.SpatialReference()
+	srs.ImportFromEPSG(25830)
+	x = np.arange(10, dtype='float32') * 100 * 0.05  # 5 % along x, pixels of 100 m
+	dem = np.tile(x, (10, 1))
+	path = prep.write_raster(str(tmp_path / 'dem.tif'), dem, (500000, 100, 0, 4100000, 0, -100), srs.ExportToWkt(),
+	                         -9999.0)
+	s = prep.slope_percent(path)
+	assert np.nanmean(s[2:-2, 2:-2]) == pytest.approx(5, rel=1e-3)
 
 
 def test_to_codes_other_nodata():

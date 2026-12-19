@@ -1,0 +1,33 @@
+# Seasonal Water Yield in gauged watersheds of Andalucía with the curve numbers of the Spanish norm (pilot). A sketch:
+# the local files (watersheds of the ROEA gauges in natural regime, hydrologic soil groups) and the table of Kc by
+# class of CORINE are still to be made.
+model: seasonal_water_yield
+name: andalucia_52ic
+area: cuencas_roea_andalucia.gpkg     # whole watersheds upstream of the gauges: the routing needs the whole basin
+crs: EPSG:25830
+resolution: 100
+period: ['1991-01-01', '2020-12-31']
+inputs:
+  precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                  interannual: mean, unit: mm}
+  eto: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+        interannual: mean, unit: mm}
+  # CORINE Land Cover 2018 (the 44 classes of level 3): the land uses of Table 2.3 of the 5.2-IC
+  lulc: {image: COPERNICUS/CORINE/V20/100m/2018, band: landcover, categorical: true}
+  dem: {image: COPERNICUS/DEM/GLO30_2024_1, band: DEM, unit: m}   # also gives the classes of slope (>= 3 %, < 3 %)
+  soil_group: {file: grupos_hidrologicos.tif}   # 1-4 (A-D) of the 5.2-IC (Table 2.4, Fig. 2.7); HYSOGs250m (USDA groups,
+                                                # dual groups mapped) is close but not the same
+  aoi: {file: cuencas_roea_andalucia.gpkg}
+tables:
+  # built by ecoser: CN from P0i of Table 2.3, practice R, N or mean of both for tilled land at >= 3 %; formula exact
+  # (CN = 5080 / (50.8 + P0)) or temez (CN = 5000 / (50 + P0)); Kc by class of CORINE from your table. Without beta
+  # (P0 = P0i, beta = 1) quickflow is overestimated and recharge underestimated: add beta: <beta_m of the region of
+  # Table 2.5 of the 5.2-IC> to correct it. crosswalk: <your file> replaces clc_52ic.csv (e.g. 331 as ramblas inland)
+  biophysical: {cn: 52ic, kc: swy_kc_clc_plantilla.csv, practice: mean, formula: exact}
+  rain_events: swy_rain_events_plantilla.csv   # days with rain (>= 0.1 mm) per month, e.g. AEMET NP_001
+parameters:
+  threshold_flow_accumulation: 1000   # pixels (10 km2 at 100 m): to be set from the streams of the area
+  alpha_m: precipitation              # alpha_m = P(m-1) / P(year): only where rain, not snow, feeds the recharge
+  beta_i: 1
+  gamma: 1
+  flow_dir_algorithm: MFD

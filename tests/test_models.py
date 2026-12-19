@@ -33,7 +33,7 @@ def test_input_ids_exist_in_invest(name):
 	except ImportError:
 		pytest.skip('natcap.invest is not installed')
 	ids = {i.id for i in spec.inputs}
-	args = [v['arg'] for v in m.INPUTS.values()] + [v['arg'] for v in m.TABLES.values()]
+	args = [v['arg'] for v in m.INPUTS.values() if 'arg' in v] + [v['arg'] for v in m.TABLES.values()]
 	args += [v['arg'] for v in m.PARAMETERS.values()]
 	assert set(args) <= ids, set(args) - ids
 
@@ -91,3 +91,115 @@ def test_month_names_and_seasons():
 	assert models.base('precipitation_m01') == 'precipitation' and models.base('lulc') == 'lulc'
 	assert models.base('x_m13') == 'x_m13'
 	assert models.month_season(2) == ['02-01', '02-29'] and models.month_season(4) == ['04-01', '04-30']
+
+
+def test_swy_check_of_the_built_biophysical_table():
+	m = MODELS['seasonal_water_yield']
+	ok = {'tables': {'biophysical': {'cn': '52ic', 'kc': 'kc.csv', 'practice': 'mean', 'formula': 'exact'}},
+	      'inputs': {}}
+	assert m.check(ok) == []
+	bad = {'tables': {'biophysical': {'cn': '52ic', 'kc': 'kc.csv', 'other': 1}}, 'inputs': {'cn': {'file': 'x'}}}
+	problems = ' '.join(m.check(bad))
+	assert 'other' in problems and 'practice' in problems and 'formula' in problems and 'leave out' in problems
+	assert m.check({'tables': {'biophysical': {'cn': 'raster', 'kc': 'k'}}, 'inputs': {'cn': {'file': 'x'}}}) == []
+	assert 'formula' in ' '.join(m.check({'tables': {'biophysical': {'cn': 'raster', 'kc': 'k'}},
+	                                     'inputs': {'p0': {'file': 'x'}}}))
+	assert 'need the table' in ' '.join(m.check({'tables': {'biophysical': 'b.csv'}, 'inputs': {'cn': {'file': 'x'}}}))
+
+
+def test_args_swy_with_monthly_alpha(tmp_path):
+	m = MODELS['seasonal_water_yield']
+	p = dict(swy_params(), alpha_m='precipitation')
+	a = m.args({'parameters': p}, swy_paths(), {'biophysical': '/b.csv', 'rain_events': '/r.csv',
+	                                            'monthly_alpha': '/a.csv'}, str(tmp_path))
+	assert a['monthly_alpha'] is True and a['monthly_alpha_path'] == '/a.csv' and 'alpha_m' not in a
+	with pytest.raises(ValueError, match='monthly alpha'):
+		m.args({'parameters': p}, swy_paths(), {'biophysical': '/b.csv', 'rain_events': '/r.csv'}, str(tmp_path))
+
+
+def _raster(path, arr):
+	from osgeo import osr
+	from ecoser import prep
+	srs = osr.SpatialReference()
+	srs.ImportFromEPSG(25830)
+	return prep.write_raster(str(path), arr, (500000, 100, 0, 4100000, 0, -100), srs.ExportToWkt(), -9999)
+
+
+def test_swy_derive_52ic_and_alpha(tmp_path):
+	pytest.importorskip('osgeo')
+	import numpy as np
+	from ecoser import prep, tables
+	from test_cn52ic import kc_table
+	m = MODELS['seasonal_water_yield']
+	lulc = np.full((10, 10), 311, dtype=np.int16)
+	lulc[:, :5] = 211
+	lulc[0, 0] = -9999
+	dem = np.tile(np.arange(10, dtype='float32') * 100 * 0.10, (10, 1))  # 10 %: every pixel >= 3 %
+	paths = {'lulc': _raster(tmp_path / 'lulc.tif', lulc), 'dem': _raster(tmp_path / 'dem.tif', dem)}
+	for mo in range(1, 13):
+		paths[f'precipitation_m{mo:02d}'] = _raster(tmp_path / f'p{mo}.tif', np.full((10, 10), mo, dtype='float32'))
+	r = {'tables': {'biophysical': {'cn': '52ic', 'kc': kc_table(tmp_path / 'kc.csv', [211, 311]),
+	                                'practice': 'mean', 'formula': 'exact'}},
+	     'parameters': {'alpha_m': 'precipitation'}}
+	out, built = m.derive(r, paths, str(tmp_path / 'ws'), log=lambda *a: None)
+	codes = prep.read_raster(out['lulc'])[0]
+	assert codes[0, 0] == -9999 and set(np.unique(codes)) == {-9999, 2111, 3111}
+	assert [x['lucode'] for x in tables.read(built['biophysical'])] == ['2111', '3111']
+	alpha = tables.read(built['monthly_alpha'])
+	assert float(alpha[0]['alpha']) == pytest.approx(12 / 78, abs=1e-6)
+
+
+def test_swy_derive_cn_raster_from_p0(tmp_path):
+	pytest.importorskip('osgeo')
+	import numpy as np
+	from ecoser import prep, tables
+	from test_cn52ic import kc_table
+	m = MODELS['seasonal_water_yield']
+	lulc = np.full((4, 4), 7, dtype=np.int16)
+	p0 = np.full((4, 4), 50.8, dtype='float32')
+	p0[0, 0] = -9999
+	paths = {'lulc': _raster(tmp_path / 'lulc.tif', lulc), 'p0': _raster(tmp_path / 'p0.tif', p0)}
+	r = {'tables': {'biophysical': {'cn': 'raster', 'kc': kc_table(tmp_path / 'kc.csv', [7]), 'formula': 'exact'}},
+	     'parameters': {'alpha_m': '1/12'}}
+	out, built = m.derive(r, paths, str(tmp_path / 'ws'), log=lambda *a: None)
+	codes = prep.read_raster(out['lulc'])[0]
+	assert set(np.unique(codes)) == {-9999, 7050}
+	assert [(x['lucode'], x['cn_b']) for x in tables.read(built['biophysical'])] == [('7050', '50')]
+	assert 'monthly_alpha' not in built
+
+
+def test_swy_derive_raster_refuses_bad_grids_and_values(tmp_path):
+	pytest.importorskip('osgeo')
+	import numpy as np
+	from test_cn52ic import kc_table
+	m = MODELS['seasonal_water_yield']
+	kc = kc_table(tmp_path / 'kc.csv', [7])
+	lulc = _raster(tmp_path / 'lulc.tif', np.full((4, 4), 7, dtype=np.int16))
+	r = {'tables': {'biophysical': {'cn': 'raster', 'kc': kc, 'formula': 'exact'}}, 'parameters': {'alpha_m': '1/12'}}
+	small = _raster(tmp_path / 'p0s.tif', np.full((3, 3), 20, dtype='float32'))
+	with pytest.raises(ValueError, match='same grid'):
+		m.derive(r, {'lulc': lulc, 'p0': small}, str(tmp_path / 'ws'), log=lambda *a: None)
+	neg = _raster(tmp_path / 'p0n.tif', np.full((4, 4), -5, dtype='float32'))
+	with pytest.raises(ValueError, match='P0'):
+		m.derive(r, {'lulc': lulc, 'p0': neg}, str(tmp_path / 'ws'), log=lambda *a: None)
+	big = _raster(tmp_path / 'cn.tif', np.full((4, 4), 120, dtype='float32'))
+	with pytest.raises(ValueError, match='outside'):
+		m.derive(r, {'lulc': lulc, 'cn': big}, str(tmp_path / 'ws'), log=lambda *a: None)
+
+
+def test_cli_check_of_a_built_table(tmp_path):
+	from ecoser import cli
+	from test_cn52ic import kc_table
+	kc_table(tmp_path / 'kc.csv', [311])
+	(tmp_path / 'r.csv').write_text('month,events\n', encoding='utf-8')
+	(tmp_path / 'r.yaml').write_text(
+		"model: seasonal_water_yield\narea: a.gpkg\ncrs: EPSG:25830\nresolution: 100\n"
+		"inputs: {lulc: {file: l.tif}, dem: {file: d.tif}, soil_group: {file: s.tif}, precipitation: {file: p.csv}, "
+		"eto: {file: e.csv}, aoi: {file: a.gpkg}}\n"
+		"tables: {biophysical: {cn: 52ic, kc: kc.csv, practice: mean, formula: exact}, rain_events: r.csv}\n"
+		"parameters: {threshold_flow_accumulation: 1000, alpha_m: precipitation, beta_i: 1, gamma: 1, "
+		"flow_dir_algorithm: MFD}\n", encoding='utf-8')
+	assert cli.main(['check', str(tmp_path / 'r.yaml')]) == 1  # no Kc for most classes, and rain_events empty
+	from ecoser import recipe
+	r = recipe.load(str(tmp_path / 'r.yaml'))
+	assert r['tables']['biophysical']['kc'] == str(tmp_path / 'kc.csv')

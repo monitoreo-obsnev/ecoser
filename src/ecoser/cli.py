@@ -30,8 +30,11 @@ def main(argv=None):
 			from .models import MODELS
 			problems = []
 			for name, spec in MODELS[r['model']].TABLES.items():
-				problems += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(r['tables'][name])),
-				                                                     spec['columns'])]
+				t = r['tables'][name]
+				if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
+					problems += [f'{name}: {x}' for x in _check_built(t)]
+					continue
+				problems += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(t)), spec['columns'])]
 			print('\n'.join(problems) or 'OK')
 			return 1 if problems else 0
 		if a.command == 'plan':
@@ -53,6 +56,26 @@ def main(argv=None):
 	except (recipes.RecipeError, ValueError, FileNotFoundError, RuntimeError) as e:
 		print(f'error: {e}', file=sys.stderr)
 		return 2
+
+
+def _check_built(t):
+	"""The problems of the tables behind a biophysical table that ecoser builds: the Kc and, for cn: 52ic, Table 2.3
+	and the crosswalk, and that every class of the crosswalk has its Kc."""
+	from . import cn52ic
+	cols = ['lucode'] + [f'kc_{m}' for m in range(1, 13)]
+	rows = tables.read(tables.path_of(t['kc']))
+	out = [f'kc: {x}' for x in tables.check(rows, cols)]
+	if t.get('cn') == '52ic' and not out:
+		crosswalk = tables.path_of(t['crosswalk']) if t.get('crosswalk') else cn52ic.CROSSWALK
+		try:
+			p0, _ = cn52ic.p0(t.get('practice', 'mean'), crosswalk=crosswalk)
+		except ValueError as e:
+			return out + [str(e)]
+		kc = {int(r['lucode']) for r in rows}
+		missing = sorted({c for c, _ in p0} - kc)
+		if missing:
+			out.append(f'kc: no Kc for the classes of CORINE {missing} (needed only if they are in the area)')
+	return out
 
 
 if __name__ == '__main__':

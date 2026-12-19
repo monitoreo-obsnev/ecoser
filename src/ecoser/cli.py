@@ -84,6 +84,11 @@ def problems(r):
 		out += [f'{name}: {x}' for x in tables.check(rows, spec['columns'], strict=tables.is_ecoser(p))]
 		if 'lucode' in spec['columns'] and not spec.get('passthrough'):
 			out += [f'{name}: {x}' for x in _codes(r, MODELS[r['model']], rows)]
+	for name, spec in MODELS[r['model']].INPUTS.items():  # a local monthly input: a table month,path of rasters
+		f = ((r.get('inputs') or {}).get(name) or {}).get('file')
+		if spec.get('monthly') and f and str(f).lower().endswith('.csv') and os.path.exists(f):
+			from .models.seasonal_water_yield import month_problems
+			out += [f'input {name}: {x}' for x in month_problems(f)]
 	return out
 
 

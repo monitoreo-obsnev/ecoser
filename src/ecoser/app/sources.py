@@ -117,8 +117,24 @@ def project_files(folder, exts=None):
 
 
 def file_exts(spec):
-	"""The extensions of the files that fit an input of a model."""
-	return ('.gpkg', '.geojson', '.json', '.shp') if spec.get('kind') == 'vector' else ('.tif', '.tiff')
+	"""The extensions of the files that fit an input of a model: a monthly input is a table month,path (CSV)."""
+	if spec.get('kind') == 'vector':
+		return ('.gpkg', '.geojson', '.json', '.shp')
+	return ('.csv',) if spec.get('monthly') else ('.tif', '.tiff')
+
+
+def upload_exts(spec):
+	"""The extensions that the uploader of an input takes: those of file_exts and, for a shapefile, its other files;
+	for a monthly input, the rasters that its table lists."""
+	if spec.get('kind') == 'vector':
+		return file_exts(spec) + ('.shx', '.dbf', '.prj', '.cpg')
+	return ('.csv', '.tif', '.tiff') if spec.get('monthly') else file_exts(spec)
+
+
+def pick_upload(saved, exts):
+	"""The file to choose among the SAVED uploads (files/NAME): the first with one of EXTS (the .shp of a
+	shapefile, the CSV of a monthly table), or None."""
+	return next((p for p in saved if os.path.splitext(p)[1].lower() in exts), None)
 
 
 FORM_HEADER = '# Recipe written by the form of the app of ecoser'

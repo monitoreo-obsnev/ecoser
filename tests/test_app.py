@@ -261,3 +261,69 @@ def test_selftest():
 	pytest.importorskip('natcap.invest')
 	from ecoser.app import launcher
 	assert launcher.selftest(window=False) == 0
+
+
+def test_upload_where_it_goes(data):
+	"""Each input with my file and each table has its own uploader: the file goes to files/ and is chosen."""
+	st_testing = pytest.importorskip('streamlit.testing.v1')
+	folder = _carbon_project()
+	at = st_testing.AppTest.from_file(MAIN, default_timeout=120)
+	at.session_state['go_page'] = 'Recipe'
+	at.session_state['go_project'] = 'demo'
+	at.run()
+	[r for r in at.radio if r.key and r.key.endswith('how_lulc_alt')][0].set_value('file').run()
+	tif = (folder / 'files' / 'lulc.tif').read_bytes()
+	[u for u in at.get('file_uploader') if u.key == 'upl_demo_lulc_alt'][0].set_value(
+		('Future cover.tif', tif, 'image/tiff')).run()
+	assert not at.exception
+	assert (folder / 'files' / 'Future_cover.tif').exists()
+	[u for u in at.get('file_uploader') if u.key == 'upl_demo_carbon_pools'][0].set_value(
+		('my pools.csv', b'lucode,c_above,c_below,c_soil,c_dead\n1,1,1,1,0\n', 'text/csv')).run()
+	assert not at.exception
+	[b for b in at.button if b.label == 'Save the recipe'][0].click().run()
+	saved = yaml.safe_load(projects.recipe_text(folder))
+	assert saved['inputs']['lulc_alt'] == {'file': 'files/Future_cover.tif'}
+	assert saved['tables']['carbon_pools'] == 'files/my_pools.csv'
+
+
+def test_upload_extensions():
+	from ecoser.app import sources
+	vec = {'kind': 'vector'}
+	assert '.dbf' in sources.upload_exts(vec) and '.dbf' not in sources.file_exts(vec)
+	assert sources.file_exts({'kind': 'raster', 'monthly': True}) == ('.csv',)
+	assert sources.pick_upload(['files/a.dbf', 'files/a.shp', 'files/a.prj'], sources.file_exts(vec)) == 'files/a.shp'
+	assert sources.pick_upload(['files/a.dbf'], sources.file_exts(vec)) is None
+
+
+def test_upload_names(data):
+	assert projects.upload_name('C:\\data\\Lulc 2020.TIF') == 'files/Lulc_2020.tif'
+	with pytest.raises(ValueError, match='with letters'):
+		projects.upload_name('数据.tif')
+	with pytest.raises(ValueError, match='not a file the recipes use'):
+		projects.upload_name('a.exe')
+
+
+def test_a_local_monthly_table(tmp_path):
+	from ecoser.models import seasonal_water_yield as swy
+	t = tmp_path / 'files' / 'p.csv'
+	t.parent.mkdir()
+	for m in range(1, 13):
+		(t.parent / f'p{m:02d}.tif').write_text('x')
+	t.write_text('\ufeffMonth,Path\n' + ''.join(f'{m},p{m:02d}.tif\n' for m in range(1, 13)), encoding='utf-8')
+	assert swy.month_paths(str(t))[1] == str(t.parent / 'p01.tif')  # relative to the table, as InVEST reads it
+	assert swy.month_problems(str(t)) == []
+	(t.parent / 'p12.tif').unlink()
+	assert swy.month_problems(str(t)) == [f'{t}: rasters not found (relative paths are to the folder of the table): '
+	                                      'p12.tif']
+	t.write_text('month,path\n1,p01.tif\n')
+	assert swy.month_problems(str(t)) == [f'{t}: it needs the months 1 to 12, once each']
+
+
+def test_a_monthly_table_with_a_month_twice_or_of_the_excel_of_spain(tmp_path):
+	from ecoser.models.seasonal_water_yield import month_paths, month_problems
+	t = tmp_path / 'p.csv'
+	t.write_text('month,path\n' + ''.join(f'{m},p{m}.tif\n' for m in range(1, 12)) + '11,again.tif\n', encoding='utf-8')
+	assert any('month 11 again' in p for p in month_problems(str(t)))
+	t.write_bytes(('Month;Path\n' + ''.join(f'{m};lluvia_{m}_año.tif\n' for m in range(1, 13))).encode('cp1252'))
+	months = month_paths(str(t))
+	assert sorted(months) == list(range(1, 13)) and months[3] == str(tmp_path / 'lluvia_3_año.tif')

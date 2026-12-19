@@ -113,6 +113,13 @@ Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. 
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
 
+### 0.5.0 (2026-12-19)
+
+- App: cada entrada con *my file* y cada tabla de la receta tienen su propio botón de subida, donde se eligen; el
+  fichero va a `files/` y queda elegido (un *shapefile* con su `.shx`, `.dbf` y `.prj`). Una entrada mensual local
+  se elige como su tabla `month,path` (CSV), que se sube con sus rásteres: sus rutas relativas son a la carpeta de la
+  tabla, como las lee InVEST, y *Check* dice qué rásteres faltan.
+
 ### 0.4.0 (2026-12-19)
 
 - Importa los parámetros del InVEST Workbench (*Save as > Parameters only*, `.invest.json`, o el `.invs.json`
@@ -222,6 +229,13 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.5.0 (2026-12-19)*
+
+- App: each input with *my file* and each table of the recipe has its own upload button, where it is chosen; the file
+  goes to `files/` and is chosen (a shapefile with its `.shx`, `.dbf` and `.prj`). A local monthly input is chosen as
+  its table `month,path` (CSV), uploaded with its rasters: its relative paths are to the folder of the table, as InVEST
+  reads them, and *Check* says which rasters are missing.
 
 *0.4.0 (2026-12-19)*
 

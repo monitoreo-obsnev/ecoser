@@ -164,7 +164,7 @@ def page_study(folder):
 			if drawn:
 				n = len(drawn.get('features', []))
 				st.write(f"{n} drawn polygon{'' if n == 1 else 's'}.")
-				choice = ({'geojson': drawn}, lambda fc=drawn: study.save_geojson(folder, fc))
+				choice = ({'file': study.DRAWN_FILE}, lambda fc=drawn: study.save_geojson(folder, fc))
 		elif way == AREA_WAYS[1]:
 			choice = _basin_picker(folder, current)
 		elif way == AREA_WAYS[2]:
@@ -206,8 +206,13 @@ def page_study(folder):
 	if way not in AREA_WAYS[:2]:
 		mapdraw.study_map(f'map_{folder.name}', area=current['geojson'] if current else None)
 	c1, c2 = st.columns([2, 3])
-	as_input = c2.checkbox(f"Use it also as the {study.AREA_INPUTS[raw['model']].replace('_', ' ')} of the model",
-	                       value=True, key=f'asin_{folder.name}') if raw.get('model') in study.AREA_INPUTS else False
+	as_input = False
+	if raw.get('model') in study.AREA_INPUTS:
+		default = study.area_as_input(raw['model'], choice[0] if choice else raw.get('area_source'))
+		as_input = c2.checkbox(f"Use it also as the {study.AREA_INPUTS[raw['model']].replace('_', ' ')} of the model",
+		                       value=default, key=f'asin_{folder.name}_{AREA_WAYS.index(way)}')
+		if raw['model'] in study.WATER_MODELS and not default:
+			c2.caption(study.WHOLE_CATCHMENTS[0].upper() + study.WHOLE_CATCHMENTS[1:] + '.')
 	if c1.button('Use as the study area', type='primary', disabled=choice is None, key=f'useb_{folder.name}'):
 		with st.spinner('Making the area file (the regions of MonitorEO are downloaded from Earth Engine)...'):
 			try:
@@ -218,7 +223,10 @@ def page_study(folder):
 				study.apply_area(folder, json.loads(json.dumps(choice[0])), crs, res, as_input)
 				st.session_state[f'study_msg_{folder.name}'] = (
 					f"Saved files/study_area.gpkg: {made['features']} polygon(s), {made['area_km2']:,.1f} km². "
-					f"Grid: CRS {crs}, pixel {res} m (change them below).")
+					f"Grid: CRS {crs}, pixel {res} m (change them below)."
+					+ (f" Its polygons overlap over {made['overlap_km2']:,.1f} km²: as watersheds, the models would "
+					   'count that area twice; join them or remove the overlap.' if made.get('overlap_km2', 0) > 0.01
+					   else ''))
 				st.rerun()
 			except Exception as e:  # noqa: BLE001 (MonitoreoTooOld included: the button is at the top of the page)
 				st.error(str(e))
@@ -298,7 +306,9 @@ def _basin_picker(folder, current):
 	st.caption('HydroBASINS (Lehner & Grill 2013, https://doi.org/10.1002/hyp.9740) divides the land into nested '
 	           'watersheds, from level 1 (continents) to 12 (a few km²). Move the map to your study, press *Show the '
 	           'watersheds of this view*, click the ones of your study (click again to drop one) and, to model a '
-	           'whole catchment, keep every basin upstream.')
+	           'whole catchment, keep every basin upstream. Its borders come from a DEM of about 450 m (15 arc-seconds) '
+	           'and differ from those of the finer DEM of the model; the outlet of a watershed is that of its basin, '
+	           'so for the catchment of a gauge choose level 12 or upload the catchment delineated on your DEM.')
 	level = st.select_slider('Level of HydroBASINS', options=list(range(4, 13)), value=8, key=f'blev_{folder.name}')
 	shown = st.session_state.get(f'bshown_{folder.name}')
 	fc = None

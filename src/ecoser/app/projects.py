@@ -92,6 +92,25 @@ def create(name, template):
 	return folder
 
 
+def create_from_invest(name, data, filename):
+	"""A new project NAME from a parameter set of InVEST Workbench (DATA: its bytes, FILENAME: its name), see
+	invest_params. Returns (folder, notes)."""
+	from .. import invest_params
+	folder = projects_dir() / safe_name(name)
+	if folder.exists():
+		raise ValueError(f'a project {folder.name!r} already exists')
+	try:
+		text = data.decode('utf-8-sig')
+	except UnicodeDecodeError:
+		raise ValueError('not a parameter set of InVEST (.invest.json): it is not text')
+	model, args = invest_params.read(text=text)
+	r, notes = invest_params.to_recipe(model, args, folder.name)
+	(folder / 'files').mkdir(parents=True)
+	(folder / 'runs').mkdir()
+	(folder / 'recipe.yaml').write_text(invest_params.recipe_text(r, notes, Path(filename).name), encoding='utf-8')
+	return folder, notes
+
+
 def projects():
 	"""The projects of the user: {name: folder}, sorted by name."""
 	return {p.name: p for p in sorted(projects_dir().iterdir()) if (p / 'recipe.yaml').exists()}

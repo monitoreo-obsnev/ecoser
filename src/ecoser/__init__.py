@@ -9,7 +9,7 @@ Flow of a recipe (recipe.py): fetch (MonitorEO) -> prep (local) -> tables (param
 -> validate -> report.
 """
 
-__version__ = '0.3.0'
+__version__ = '0.4.0'
 
 import os as _os
 import sys as _sys

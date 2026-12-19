@@ -22,6 +22,9 @@ def main(argv=None):
 	r.add_argument('workspace')
 	r.add_argument('--no-update', action='store_true',
 	               help='keep the installed monitoreo (by default ecoser installs its latest release before downloading)')
+	im = sub.add_parser('import', help='a recipe from the parameters of InVEST Workbench (.invest.json)')
+	im.add_argument('parameters')
+	im.add_argument('recipe', help='the recipe to write (YAML); it must not exist')
 	sub.add_parser('tables', help='check the published tables against tablas.json')
 	sub.add_parser('update', help='install the latest release of monitoreo')
 	a = p.parse_args(argv)
@@ -40,6 +43,18 @@ def main(argv=None):
 			from . import run
 			out = run.run(a.recipe, a.workspace, update=not a.no_update)
 			print(json.dumps(out, indent=1, default=str))
+			return 0
+		if a.command == 'import':
+			from . import invest_params
+			if os.path.exists(a.recipe):
+				raise ValueError(f'{a.recipe} exists: give a new file')
+			model, args = invest_params.read(a.parameters)
+			r, notes = invest_params.to_recipe(model, args, os.path.splitext(os.path.basename(a.recipe))[0])
+			with open(a.recipe, 'w', encoding='utf-8') as f:
+				f.write(invest_params.recipe_text(r, notes, os.path.basename(a.parameters)))
+			for n in notes:
+				print(f'note: {n}', file=sys.stderr)
+			print(a.recipe)
 			return 0
 		if a.command == 'tables':
 			found = tables.verify()

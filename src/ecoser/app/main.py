@@ -97,6 +97,26 @@ def page_projects():
 				go(page='Study area and period', project=folder.name)
 			except ValueError as e:
 				st.error(str(e))
+	with st.form('import'):
+		st.subheader('Or import the parameters of InVEST Workbench')
+		st.caption('A parameter set saved by InVEST Workbench (File > Save as > Parameters only, .invest.json) of '
+		           'Carbon, Annual Water Yield, Seasonal Water Yield or Crop Production (percentile): its files, '
+		           'tables and parameters become the recipe of a new project, which you can then complete or change '
+		           'to data of MonitorEO. Its paths must be absolute (the default of the Workbench) for ecoser to find '
+		           'the files on this computer.')
+		c1, c2 = st.columns(2)
+		iname = c1.text_input('Name', placeholder='e.g. my_invest_run', key='import_name')
+		up = c2.file_uploader('Parameter set', type=['json'], key='import_file')
+		if st.form_submit_button('Import'):
+			if up is None:
+				st.error('choose the parameter set (.invest.json)')
+			else:
+				try:
+					folder, notes = projects.create_from_invest(iname, up.getvalue(), up.name)
+					st.session_state['import_notes'] = notes
+					go(page='Study area and period', project=folder.name)
+				except ValueError as e:
+					st.error(str(e))
 	st.subheader('Models')
 	for model in MODELS:
 		with st.expander(model.replace('_', ' ').capitalize()):
@@ -116,6 +136,10 @@ AREA_WAYS = ('Draw on the map', 'Watersheds (HydroBASINS)', 'Protected area (WDP
 
 def page_study(folder):
 	st.title(f'Study area and period of {folder.name}')
+	notes = st.session_state.pop('import_notes', None)
+	if notes:
+		st.info('Imported from the parameters of InVEST Workbench (these notes are also at the top of the recipe):\n'
+		        + '\n'.join(f'- {n}' for n in notes))
 	st.write('First say where and when: the study area (polygons drawn on the map, watersheds of HydroBASINS, a '
 	         'protected area, an administrative unit or a file of yours) becomes a vector file of the project, files/study_area.gpkg, '
 	         'which the inputs of Earth Engine are downloaded over and the water models take as their watersheds; '

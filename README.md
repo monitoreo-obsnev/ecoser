@@ -50,6 +50,7 @@ ecoser check src/ecoser/recipes/andalucia_awy.yaml     # receta y tablas, sin Ea
 ecoser plan src/ecoser/recipes/andalucia_awy.yaml      # la receta de monitoreo que descargaría las entradas
 ecoser run src/ecoser/recipes/andalucia_awy.yaml salida/
 ecoser run --no-update src/ecoser/recipes/andalucia_swy.yaml salida_swy/   # sin instalar otra versión de monitoreo
+ecoser import parametros.invest.json receta.yaml       # una receta de los parámetros del InVEST Workbench
 ```
 
 Earth Engine calcula con el proyecto de la receta (`project:`) o de `EE_PROJECT`. Sin ninguno de los dos, calcula con la
@@ -111,6 +112,16 @@ ver [App de escritorio](#app-de-escritorio)).
 Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. Toda PR que cambie lo que
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
+
+### 0.4.0 (2026-12-19)
+
+- Importa los parámetros del InVEST Workbench (*Save as > Parameters only*, `.invest.json`, o el `.invs.json`
+  antiguo) de Carbon, Annual Water Yield, Seasonal Water Yield y Crop Production (percentil): en la app, en
+  *Projects > Or import the parameters of InVEST Workbench*, y con `ecoser import`. Sus ficheros, tablas y parámetros
+  pasan a la receta; el área de estudio es el vector del modelo (cuencas, AOI o polígonos) y la malla la de la
+  cubierta del suelo. Las notas de la receta dicen lo que se deja fuera (valoración, demanda, recarga o zonas
+  climáticas propias) y qué ficheros no están en el ordenador.
+- Al importar: las rutas de otro sistema (`C:\...` en macOS o Linux) se buscan por su nombre junto al fichero de parámetros, y si no están se piden por su nombre; los parámetros con coma decimal se leen bien.
 
 ### 0.3.0 (2026-12-19)
 
@@ -211,6 +222,16 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.4.0 (2026-12-19)*
+
+- Imports the parameters of InVEST Workbench (*Save as > Parameters only*, `.invest.json`, or the older
+  `.invs.json`) of Carbon, Annual Water Yield, Seasonal Water Yield and Crop Production (percentile): in the app, in
+  *Projects > Or import the parameters of InVEST Workbench*, and with `ecoser import`. Their files, tables and
+  parameters go into the recipe; the study area is the vector of the model (watersheds, AOI or polygons) and the grid
+  that of the land cover. The notes of the recipe say what is left out (valuation, demand, local recharge or climate
+  zones of your own) and which files are not on the computer.
+- On import, paths of another system (`C:\...` on macOS or Linux) are looked for by their name next to the parameter set, else asked for by their name; parameters with a decimal comma are read.
 
 *0.3.0 (2026-12-19)*
 

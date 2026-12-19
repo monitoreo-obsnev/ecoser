@@ -16,6 +16,7 @@ import math
 import os
 import shutil
 import tempfile
+import traceback
 import zipfile
 from pathlib import Path
 
@@ -277,6 +278,11 @@ def _write_area(src, dst):
 		raise ValueError(f'{os.path.basename(str(src))} is not a vector file GDAL can read')
 	try:
 		feats, srs = _read_polygons(ds, src, ogr)
+	except Exception as e:
+		# the frames of its traceback hold the layer of DS, which would stay open while it goes up (and Windows
+		# cannot remove the temporary folder of an open file): cleared, so that DS closes below
+		traceback.clear_frames(e.__traceback__)
+		raise
 	finally:
 		ds = None  # closed before the temporary folder is removed (Windows cannot remove an open file)
 	Path(dst).parent.mkdir(parents=True, exist_ok=True)

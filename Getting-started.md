@@ -2,7 +2,8 @@
 
 ## Installation
 
-ecoser runs on a laptop (Windows, macOS or Linux) in its own conda environment, because `natcap.invest` needs GDAL:
+ecoser runs on a laptop (Windows, macOS or Linux) in its own conda environment, because `natcap.invest` needs GDAL
+(ecoser finds the data of PROJ and GDAL of its environment even when it is not activated):
 
 ```bash
 git clone https://github.com/monitoreo-obsnev/ecoser.git
@@ -22,7 +23,7 @@ GitHub release. `ecoser update` installs the latest release of `monitoreo` whene
 |---|---|---|
 | `ecoser check RECIPE` | Checks the recipe and its parameter tables (columns, units, sources, ranges). | No |
 | `ecoser plan RECIPE` | Prints the recipe of MonitorEO that would download the Earth Engine inputs. | No |
-| `ecoser run RECIPE WORKSPACE` | Updates `monitoreo` if needed, downloads the inputs, prepares them on one grid, validates the arguments with InVEST and runs the model. | Yes |
+| `ecoser run RECIPE WORKSPACE` | Updates `monitoreo` if needed (not with `--no-update`), downloads the inputs, prepares them on one grid (class codes as integers, NoData outside the outline of the area, vectors in the CRS of the recipe), validates the arguments with InVEST and runs the model. | Yes |
 | `ecoser tables` | Checks the published tables against their SHA-256 in `tablas.json`. | No |
 | `ecoser update` | Installs the latest release of `monitoreo`. | No |
 

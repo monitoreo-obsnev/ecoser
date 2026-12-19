@@ -4,7 +4,7 @@ A recipe is a YAML file with the model, the study area, the grid and the source 
 relative to the folder of the recipe.
 
 ```yaml
-model: annual_water_yield          # annual_water_yield, carbon or crop_production
+model: annual_water_yield          # annual_water_yield, seasonal_water_yield, carbon or crop_production
 name: andalucia
 area: watersheds.gpkg              # a vector file, or a region of MonitorEO, e.g. {wdpa_id: 389011}
 project: my-project                # Earth Engine project (optional: EE_PROJECT, or the shared account)
@@ -29,7 +29,7 @@ parameters:
 | Key | What it is |
 |---|---|
 | `model` | The model to run (see [Models](Models)). |
-| `area` | The study area: a vector file or a region of MonitorEO. The grid covers it. |
+| `area` | The study area: a vector file or a region of MonitorEO. The grid covers its rectangle; with a vector file, ecoser sets NoData outside its outline, so the totals of InVEST count only the area. |
 | `project` | The Earth Engine project. Without it, `EE_PROJECT`, and without both, the shared account of MonitorEO. |
 | `crs`, `resolution` | The grid of every input (metres). All rasters are downloaded or resampled to it. |
 | `period`, `season` | The default period of the Earth Engine inputs with dates. |
@@ -50,3 +50,10 @@ which InVEST requires.
 Every input has its unit in [UDUNITS](https://docs.unidata.ucar.edu/udunits/current/) (`mm`, `1`...), the one the
 model expects: for instance, the precipitation and the reference evapotranspiration of Annual Water Yield are mean
 annual totals in mm (`metric: sum, temporal: annual, interannual: mean`).
+
+## Monthly inputs
+
+Seasonal Water Yield reads twelve rasters of precipitation and twelve of ET0. Give each as one input, with
+`metric: sum, temporal: annual, interannual: mean` and no `season`: ecoser asks monitoreo for the mean total of each
+calendar month over the `period` (see [Models](Models#seasonal-water-yield) and `recipes/andalucia_swy.yaml`).
+

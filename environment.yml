@@ -17,7 +17,7 @@ dependencies:
   - pip
   - pip:
       # zips of the tag, not git+: the installers of the app do not need git
-      - "monitoreo @ https://github.com/monitoreo-obsnev/monitoreo/archive/refs/tags/v0.3.114.zip"
+      - "monitoreo @ https://github.com/monitoreo-obsnev/monitoreo/archive/refs/tags/v0.3.119.zip"
       # the window of the app (WebKit on macOS, Edge WebView2 on Windows); not in conda-forge for macOS. Linux needs
       # GTK or Qt for it, and without them the app opens in the browser
       - pywebview>=5

@@ -5,7 +5,7 @@
 *Servicios ecosistémicos con los modelos InVEST® de la Natural Capital Alliance, alimentados por MonitorEO*
 · *[English below](#english)*
 
-**Estado: esqueleto (0.0.1).** Todavía no hay tablas de parámetros validadas: ver [Plan](#plan). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
+**Estado: primera versión (0.1.0), para ensayo.** Los valores de las tablas de parámetros tienen fuente, pero no se han calibrado ni validado en Andalucía: ver [Plan](#plan) y [Limitations](https://github.com/monitoreo-obsnev/ecoser/wiki/Limitations). Documentación (en inglés): la [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 ecoser prepara las entradas de algunos modelos de [InVEST](https://naturalcapitalalliance.stanford.edu/software/invest)
 con los datos que [MonitorEO](https://github.com/monitoreo-obsnev/monitoreo) descarga de Google Earth Engine y con
@@ -94,6 +94,17 @@ F3, Annual Water Yield con validación en cuencas aforadas de Andalucía (ROEA);
 F5, app de escritorio como [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector) (hecha:
 ver [App de escritorio](#app-de-escritorio)).
 
+## Cambios
+
+### 0.1.0 (2026-12-19)
+
+- Primera versión: Carbon, Annual Water Yield, Seasonal Water Yield y Crop Production, con datos que descarga
+  `monitoreo` (v0.3.119) y ficheros locales; recetas de ejemplo de Annual y Seasonal Water Yield en Andalucía.
+- Seasonal Water Yield con números de curva de la Instrucción 5.2-IC (tabla 2.3) cruzados con CORINE Land Cover,
+  rásters de CN o P0 y alfa mensual a partir de la precipitación.
+- Kc de FAO-56: cultivos por clase de CORINE y método de la cubierta por píxel a partir del NDVI y la altura.
+- App de escritorio con instaladores para Windows, macOS y Linux, y actualización desde las *releases* de ecoser.
+
 ## Licencia y marca
 
 GPL-3.0-or-later. `natcap.invest` es Apache-2.0 (compatible) y se instala como dependencia; si un instalador lo
@@ -140,14 +151,24 @@ rem Windows, in the Command Prompt
 curl -fsSLo "%TEMP%\install-ecoser.bat" https://raw.githubusercontent.com/monitoreo-obsnev/ecoser/main/installer/windows/install.bat && "%TEMP%\install-ecoser.bat"
 ```
 
-Status: skeleton (0.0.1). Documentation (in English):
-the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
+Status: first version (0.1.0), for testing. The values of the parameter tables have sources, but they have not been
+calibrated nor validated in Andalucía: see the [limitations](https://github.com/monitoreo-obsnev/ecoser/wiki/Limitations).
+Documentation (in English): the [wiki](https://github.com/monitoreo-obsnev/ecoser/wiki).
 
 Earth Engine computes with the project of the recipe (`project:`) or `EE_PROJECT`. Without either, it computes with
 the shared account of MonitorEO, like its other tools (ecoser is one of them from the version of `monitoreo` that adds
 it to `monitoreo.services.APPS`), under its
 [terms of use](https://github.com/monitoreo-obsnev/monitoreo/wiki/Concepts#terms-of-use-of-the-shared-account) and
 its quota of research EECUs per user.
+
+**Changes.** 0.1.0 (2026-12-19):
+
+- First version: Carbon, Annual Water Yield, Seasonal Water Yield and Crop Production, with data that `monitoreo`
+  (v0.3.119) downloads and local files; example recipes of Annual and Seasonal Water Yield in Andalucía.
+- Seasonal Water Yield with curve numbers of the Instrucción 5.2-IC (table 2.3) crossed with CORINE Land Cover,
+  rasters of CN or P0, and monthly alpha from the precipitation.
+- FAO-56 Kc: crops by CORINE class and the cover method by pixel from the NDVI and the height.
+- Desktop app with installers for Windows, macOS and Linux, and updates from the releases of ecoser.
 
 GPL-3.0-or-later. InVEST is a registered trademark of Stanford University; ecoser is not affiliated with nor endorsed
 by the Natural Capital Alliance or Stanford University.

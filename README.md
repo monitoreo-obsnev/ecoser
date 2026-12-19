@@ -121,6 +121,7 @@ el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que l
   pasan a la receta; el área de estudio es el vector del modelo (cuencas, AOI o polígonos) y la malla la de la
   cubierta del suelo. Las notas de la receta dicen lo que se deja fuera (valoración, demanda, recarga o zonas
   climáticas propias) y qué ficheros no están en el ordenador.
+- Al importar: las rutas de otro sistema (`C:\...` en macOS o Linux) se buscan por su nombre junto al fichero de parámetros, y si no están se piden por su nombre; los parámetros con coma decimal se leen bien.
 
 ### 0.3.0 (2026-12-19)
 
@@ -230,6 +231,7 @@ is merged, the workflow Release tags `v<version>` and publishes the release, whi
   parameters go into the recipe; the study area is the vector of the model (watersheds, AOI or polygons) and the grid
   that of the land cover. The notes of the recipe say what is left out (valuation, demand, local recharge or climate
   zones of your own) and which files are not on the computer.
+- On import, paths of another system (`C:\...` on macOS or Linux) are looked for by their name next to the parameter set, else asked for by their name; parameters with a decimal comma are read.
 
 *0.3.0 (2026-12-19)*
 

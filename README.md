@@ -144,6 +144,7 @@ el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que l
   Periodo con opciones y avisos sobre las fechas de los datos. Las regiones se descargan con `monitoreo`
   (una versión con las cuencas de HydroBASINS, monitoreo-obsnev/monitoreo#315).
 - Recetas: clave `area_source`, de dónde salió el fichero del área, para repetirlo.
+- El área solo se usa por defecto como cuencas de Annual Water Yield o Seasonal Water Yield cuando son cuencas de HydroBASINS (los resultados de agua solo tienen sentido en cuencas enteras); avisos de polígonos solapados y de ficheros con varias capas; los polígonos dibujados quedan en `files/study_area_drawn.geojson`; CRS sugerido REGCAN95 en Canarias y LAEA Europa (EPSG:3035) para áreas de Europa más anchas de 6°.
 
 ### 0.1.0 (2026-12-19)
 
@@ -256,6 +257,7 @@ is merged, the workflow Release tags `v<version>` and publishes the release, whi
   Suggested CRS and pixel. Period with presets and warnings about the dates of the data. The regions are downloaded
   with `monitoreo` (a version with the watersheds of HydroBASINS, monitoreo-obsnev/monitoreo#315).
 - Recipes: the key `area_source`, where the area file came from, to repeat it.
+- The area is by default the watersheds of Annual Water Yield or Seasonal Water Yield only when it is watersheds of HydroBASINS (water results are only meaningful over whole catchments); warnings for overlapping polygons and for files with several layers; drawn polygons are kept in `files/study_area_drawn.geojson`; suggested CRS REGCAN95 in the Canary Islands and LAEA Europe (EPSG:3035) for areas of Europe wider than 6°.
 
 *0.1.0 (2026-12-19)*
 

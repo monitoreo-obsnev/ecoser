@@ -6,6 +6,7 @@ truth, and the checks are those of the command line."""
 
 import copy
 import os
+import shutil
 from pathlib import Path
 
 import yaml
@@ -120,15 +121,22 @@ def file_exts(spec):
 	return ('.gpkg', '.geojson', '.json', '.shp') if spec.get('kind') == 'vector' else ('.tif', '.tiff')
 
 
+FORM_HEADER = '# Recipe written by the form of the app of ecoser'
+
+
 def write(folder, r):
-	"""Save the recipe R (a dictionary) as the recipe of the project FOLDER, keeping the text before it as
-	recipe.yaml.bak (its comments: the form cannot keep them)."""
+	"""Save the recipe R (a dictionary) as the recipe of the project FOLDER, keeping the last text not written by the
+	form (by hand, or the example recipe) as recipe.yaml.bak: its comments, which the form cannot keep."""
 	path = Path(folder) / 'recipe.yaml'
-	if path.exists():
-		os.replace(path, path.with_suffix('.yaml.bak'))
-	text = ('# Recipe written by the form of the app of ecoser (the comments of the previous text are in '
-	        'recipe.yaml.bak)\n' + yaml.safe_dump(r, sort_keys=False, allow_unicode=True, width=110))
-	path.write_text(text, encoding='utf-8')
+	bak = path.with_suffix('.yaml.bak')
+	# the text first: a value YAML cannot write raises here, before the recipe is touched
+	text = (FORM_HEADER + ' (the comments of the previous text are in recipe.yaml.bak)\n'
+	        + yaml.safe_dump(r, sort_keys=False, allow_unicode=True, width=110))
+	tmp = path.with_suffix('.yaml.new')
+	tmp.write_text(text, encoding='utf-8')
+	if path.exists() and not (bak.exists() and path.read_text(encoding='utf-8').startswith(FORM_HEADER)):
+		shutil.copyfile(path, bak)  # a text by hand (or the example recipe): keep its comments
+	os.replace(tmp, path)
 
 
 # What each parameter of the models is (the wiki page Parameters gives the sources and how to set them)

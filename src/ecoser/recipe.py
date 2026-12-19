@@ -3,6 +3,7 @@ input of the model.
 
     model: annual_water_yield          # one of models.MODELS
     area: andalucia.gpkg               # a vector file or a region of MonitorEO, e.g. {wdpa_id: 389011}
+    area_source: {wdpa_id: 389011}     # optional: where the area file came from (the app writes it), to repeat it
     project: my-project                # Earth Engine project (default: EE_PROJECT)
     crs: EPSG:25830                    # one CRS for every input: InVEST does not mix projections
     resolution: 100                    # pixel size in metres
@@ -26,7 +27,7 @@ import yaml
 
 from .models import MODELS
 
-KEYS = {'model', 'area', 'layer', 'project', 'crs', 'resolution', 'period', 'season', 'inputs', 'tables',
+KEYS = {'model', 'area', 'area_source', 'layer', 'project', 'crs', 'resolution', 'period', 'season', 'inputs', 'tables',
         'parameters', 'validation', 'name'}
 
 

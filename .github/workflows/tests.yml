@@ -1,0 +1,32 @@
+# Tests: offline checks of every pull request to main (nothing computes in Earth Engine). natcap.invest and GDAL come
+# from conda-forge; monitoreo from its latest release (environment.yml).
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Offline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment.yml
+          cache-environment: true
+      - name: Tests
+        run: |
+          pip install -e . --no-deps
+          pytest -q -m "not ee"

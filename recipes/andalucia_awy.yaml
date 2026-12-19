@@ -1,0 +1,21 @@
+# Annual Water Yield in gauged watersheds of Andalucía (pilot). A sketch: the local files (watersheds of the ROEA
+# gauges in natural regime, PAWC and depth to bedrock) and the biophysical table are still to be made.
+model: annual_water_yield
+name: andalucia
+area: cuencas_roea_andalucia.gpkg     # the watersheds upstream of the gauges (study area = their union)
+crs: EPSG:25830                       # ETRS89 / UTM 30N for all of Andalucía (InVEST needs one CRS)
+resolution: 100
+period: ['1991-01-01', '2020-12-31']
+inputs:
+  precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                  interannual: mean, unit: mm}
+  eto: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+        interannual: mean, unit: mm}
+  lulc: {image: ESA/WorldCover/v200, band: Map, categorical: true}
+  pawc: {file: pawc_soilgrids.tif}                 # prep.pawc over the root zone (SoilGrids 2.0)
+  depth_to_root_rest_layer: {file: dtb_mm.tif}     # Shangguan et al. 2017, cm x 10
+  watersheds: {file: cuencas_roea_andalucia.gpkg}  # field ws_id
+tables:
+  biophysical: awy_biophysical_plantilla.csv
+parameters:
+  seasonality_constant: 5   # first guess; calibrated with leave-one-watershed-out against the ROEA gauges

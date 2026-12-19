@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 256" width="700" height="256">
+  <title>ecoser</title>
+  <svg x="0" y="0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  
+  <defs>
+    <clipPath id="c"><circle cx="128" cy="128" r="120"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f4ee"/><stop offset="1" stop-color="#d4ebe0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="#1f5f4a"/>
+  <g clip-path="url(#c)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <!-- mountains -->
+    <path d="M-10 178 L70 92 L112 138 L156 80 L266 178 Z" fill="#3f7f5f"/>
+    <path d="M156 80 L176 101 L164 99 L154 108 L146 96 L138 104 Z" fill="#f4f8f6"/>
+    <!-- valley and fields -->
+    <path d="M-10 170 C60 150 120 186 266 156 L266 266 L-10 266 Z" fill="#7fb069"/>
+    <path d="M-10 196 C70 178 150 210 266 186 L266 266 L-10 266 Z" fill="#5e9a4f"/>
+    <!-- river -->
+    <path d="M118 140 C108 168 150 178 132 206 C122 222 96 232 92 266 L122 266 C124 238 150 228 158 208 C172 178 132 166 140 140 Z" fill="#2f86b8"/>
+  </g>
+  <!-- leaf and drop: the services of the ecosystem -->
+  <g transform="translate(176 150)">
+    <circle r="40" fill="#ffffff"/>
+    <path d="M-14 22 C-30 0 -18 -24 14 -26 C18 4 8 22 -14 22 Z" fill="#3f9a4a"/>
+    <path d="M-14 22 C-4 6 4 -6 12 -20" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M18 -4 C24 6 30 12 30 19 A12 12 0 0 1 6 19 C6 12 12 6 18 -4 Z" fill="#2f86b8"/>
+  </g>
+  <circle cx="128" cy="128" r="120" fill="none" stroke="#1f5f4a" stroke-width="8"/>
+</svg>
+
+  <text x="290" y="150" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="104" font-weight="700" fill="#1f5f4a" letter-spacing="-2">eco<tspan fill="#2f86b8">ser</tspan></text>
+  <text x="294" y="200" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="25" fill="#3f6f5a">ecosystem services · MonitorEO</text>
+</svg>

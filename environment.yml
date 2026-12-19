@@ -1,0 +1,18 @@
+# Environment of ecoser (conda-forge): natcap.invest brings its own GDAL; monitoreo is installed from the tag of its
+# latest release (see src/ecoser/update.py, which checks it at every start).
+name: ecoser
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - natcap.invest=3.21  # the arg names of ecoser follow its MODEL_SPEC
+  - gdal
+  - numpy
+  - pyyaml
+  - packaging
+  - earthengine-api
+  - pytest
+  - pip
+  - pip:
+      - "monitoreo @ git+https://github.com/monitoreo-obsnev/monitoreo@v0.3.114"

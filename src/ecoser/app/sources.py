@@ -96,6 +96,10 @@ def table_options(model, name):
 		if all(c in header for c in spec['columns']):
 			kind = 'template: header only, fill it' if p.stem.endswith('_plantilla') else 'table of ecoser'
 			out.append((f'{p.name} ({kind})', p.name))
+	if model == 'crop_production':
+		found = MODELS[model].crop_data_tables(projects.settings().get('crop_data'))
+		if name in found:
+			out.append((f'{found[name]} (InVEST crop data folder)', found[name]))
 	for r in _examples():
 		t = (r.get('tables') or {}).get(name)
 		if r.get('model') == model and isinstance(t, dict) and (label_built(t), t) not in out:

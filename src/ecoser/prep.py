@@ -216,6 +216,20 @@ def slope_percent(dem, like=None):
 	return arr
 
 
+def align(src, like, dst, resample='bilinear'):
+	"""The raster SRC on the grid of the raster LIKE (its CRS, bounds and pixel), resampled with RESAMPLE, in DST
+	(GeoTIFF, Float32, NoData -9999): a local file of another grid, for a computation pixel by pixel. Returns DST."""
+	from osgeo import gdal
+	gdal.UseExceptions()
+	ref = gdal.Open(like)
+	gt, w, h = ref.GetGeoTransform(), ref.RasterXSize, ref.RasterYSize
+	gdal.Warp(dst, src, options=gdal.WarpOptions(
+		format='GTiff', dstSRS=ref.GetProjection(), outputBounds=(gt[0], gt[3] + h * gt[5], gt[0] + w * gt[1], gt[3]),
+		width=w, height=h, resampleAlg=resample, outputType=gdal.GDT_Float32, dstNodata=-9999,
+		creationOptions=['COMPRESS=DEFLATE', 'TILED=YES']))
+	return dst
+
+
 def area_mean(path):
 	"""The mean of the valid pixels (not NoData nor NaN) of the GeoTIFF PATH."""
 	arr, _, _, nodata = read_raster(path)

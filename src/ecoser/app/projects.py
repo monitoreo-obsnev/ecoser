@@ -64,7 +64,8 @@ def ee_project(s=None):
 
 def templates():
 	"""The example recipes shipped with ecoser: {name: path}."""
-	return {p.stem: p for p in sorted(RECIPES.glob('*.yaml'))}
+	# first those that run anywhere without files (global_*), then the pilots of Andalucía
+	return {p.stem: p for p in sorted(RECIPES.glob('*.yaml'), key=lambda p: (not p.stem.startswith('global_'), p.stem))}
 
 
 def safe_name(name):

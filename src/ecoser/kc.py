@@ -41,6 +41,7 @@ from . import tables
 
 CROPS = 'fao56_kc.csv'
 CLASSES = 'clc_kc.csv'
+WORLDCOVER = 'worldcover_kc.csv'  # the method of each class of ESA WorldCover (lulc: worldcover)
 KC_MIN = 0.15  # FAO-56 Eq. 97-98: Kc min of bare soil, 0.15-0.20
 KE = 0.05  # FAO-56 chapter 9: Kc mid = Kcb mid + 0.05 ... 0.10
 STEP = 0.05  # Kc of the cover method in classes of 0.05 (lucode = base * 100 + Kc / STEP)

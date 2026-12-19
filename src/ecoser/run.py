@@ -89,15 +89,18 @@ def run(recipe, workspace, update=True, log=print):
 		log(f'monitoreo {before}: not checked against its latest release (no update)')
 	m = MODELS[r['model']]
 	os.makedirs(workspace, exist_ok=True)
-	paths = prepare(r, os.path.join(workspace, 'inputs'), log)
-	built = {}
-	if hasattr(m, 'derive'):
-		paths, built = m.derive(r, paths, os.path.join(workspace, 'inputs'), log)
 	said = []
 
 	def keep(text):
 		said.append(text)
 		log(text)
+	for w in fetch.coverage_warnings(r):  # an image that does not cover the area: its pixels outside have no data
+		keep(f'warning: {w}')
+	paths = prepare(r, os.path.join(workspace, 'inputs'), log)
+	built = {}
+	if hasattr(m, 'derive'):  # its warnings (warning: ...) go with the run, the rest to the log
+		paths, built = m.derive(r, paths, os.path.join(workspace, 'inputs'),
+		                        lambda t: keep(t) if str(t).startswith('warning: ') else log(t))
 	from . import cli
 	for w in cli.warnings(r, built_only=True):  # the Kc of the user behind a built table
 		keep(f'warning: {w}')

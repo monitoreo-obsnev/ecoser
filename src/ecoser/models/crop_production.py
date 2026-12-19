@@ -28,6 +28,24 @@ TABLES = {
 	'crop_nutrient': {'arg': 'crop_nutrient_table', 'columns': ['crop_name', 'percentrefuse'], 'passthrough': True},
 }
 PARAMETERS = {}
+# the tables of the crop data of InVEST (its sample data, CropProduction/model_data, as the user's guide of InVEST
+# names them): table of the recipe -> file
+CROP_DATA = {'percentile_yield': 'crop_to_percentile_yield.csv', 'climate_bin': 'crop_to_climate_bin.csv',
+             'observed_yield': 'crop_to_observed_yield.csv', 'crop_nutrient': 'crop_nutrient.csv'}
+
+
+def crop_data_tables(folder):
+	"""The tables of the crop data of InVEST in FOLDER (the folder model_data, or one that holds it, e.g.
+	CropProduction): {table: absolute path} of those found."""
+	import os
+	if not folder:
+		return {}
+	for d in (folder, os.path.join(folder, 'model_data')):
+		found = {k: os.path.abspath(os.path.join(d, f)) for k, f in CROP_DATA.items()
+		         if os.path.isfile(os.path.join(d, f))}
+		if found:
+			return found
+	return {}
 
 
 def required_inputs(parameters):

@@ -90,7 +90,10 @@ def page_projects():
 		st.subheader('New project')
 		c1, c2 = st.columns(2)
 		name = c1.text_input('Name', placeholder='e.g. sierra_nevada_carbon')
-		tpl = c2.selectbox('Start from the example recipe', list(projects.templates()))
+		tpl = c2.selectbox('Start from the example recipe', list(projects.templates()),
+		                   help='global_*: every input from Earth Engine and the tables built from maps, each value '
+		                        'with its source (global_awy: the depth to bedrock of MonitorEO covers only Spain; '
+		                        'elsewhere, give yours); andalucia_*: the pilots, with local files to add')
 		if st.form_submit_button('Create project', type='primary'):
 			try:
 				folder = projects.create(name, tpl)
@@ -430,6 +433,8 @@ def page_recipe(folder):
 			if said:
 				st.warning('Where the values come from:\n\n' + '\n'.join(f'- {w}' for w in said)
 				           + ('' if problems else '\n\nIt runs, but its results cannot be traced to these values.'))
+			for w in fetch.coverage_warnings(r):
+				st.warning(w)
 			_inputs_table(r)
 			with st.expander('What MonitorEO will download (its recipe)'):
 				try:
@@ -616,6 +621,8 @@ def _recipe_form(folder):
 	                            for v in r['inputs'].values()):
 		r['period'] = period  # only for the variables that change in time
 	st.markdown('**Parameter tables**')
+	if model == 'crop_production':
+		_crop_data_setting(m)
 	for name, spec in m.TABLES.items():
 		current = raw['tables'].get(name) if isinstance(raw.get('tables'), dict) else None
 		opts = sources.table_options(model, name)
@@ -701,6 +708,26 @@ def _upload_here(folder, name, exts, pick_exts):
 		st.success(f'Saved as {chosen}' + (f" (with {', '.join(p for p in new if p != chosen)})"
 		                                   if len(new) > 1 else '') + ': chosen below; save the recipe.')
 	return chosen
+
+
+def _crop_data_setting(m):
+	"""The InVEST crop data folder (a setting of the app, for every project): the yields and nutrients of the crops
+	that the Natural Capital Alliance distributes with the sample data of InVEST (CropProduction/model_data), which
+	ecoser does not ship (their licence has to be checked before they are redistributed)."""
+	s = projects.settings()
+	folder = st.text_input('InVEST crop data folder', value=s.get('crop_data', ''),
+	                       placeholder='e.g. /Users/me/invest-sample-data/CropProduction/model_data',
+	                       help='The folder model_data of the sample data CropProduction of InVEST (Workbench: '
+	                            'Download sample data), or the folder that holds it. Its tables become the options '
+	                            'of the tables below.')
+	if folder.strip() != s.get('crop_data', ''):
+		projects.save_settings({**s, 'crop_data': folder.strip()})
+	if folder.strip():
+		found = m.crop_data_tables(folder.strip())
+		if found:
+			st.caption(f"Found in it: {', '.join(Path(p).name for p in found.values())}.")
+		else:
+			st.warning(f"No table of the crop data of InVEST in it ({', '.join(m.CROP_DATA.values())}).")
 
 
 def _inputs_table(r):

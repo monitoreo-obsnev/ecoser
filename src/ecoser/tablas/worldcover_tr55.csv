@@ -1,0 +1,12 @@
+worldcover,worldcover_name,tr55,note
+10,Tree cover,woods_fair,"fair: the middle condition, as the state of the woods (grazing, burning, litter) is not known"
+20,Shrubland,brush_fair,"fair: 50 to 75 % ground cover, the middle condition"
+30,Grassland,pasture_fair,"fair: 50 to 75 % ground cover and not heavily grazed, the middle condition"
+40,Cropland,row_crops_sr_good,"row crops in straight rows, good: the usual curve number of TR-55 for cultivated land when the crop and treatment are not known"
+50,Built-up,residential_1_8_acre,towns as residential districts of 1/8 acre or less (65 % impervious); dense centres are closer to impervious (98)
+60,Bare / sparse vegetation,fallow_bare,bare soil
+70,Snow and ice,impervious,"not in TR-55: rain on snow and ice runs off, so that of impervious surfaces (98)"
+80,Permanent water bodies,impervious,"not in TR-55: rain on water runs off, so that of impervious surfaces (98)"
+90,Herbaceous wetland,meadow,continuous grass not grazed: meadow; saturated wetlands give more quickflow than this
+95,Mangroves,woods_fair,"woods, fair"
+100,Moss and lichen,pasture_fair,"low cover of tundra: pasture, grassland or range, fair"

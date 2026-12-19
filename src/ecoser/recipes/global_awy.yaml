@@ -1,0 +1,41 @@
+# Annual Water Yield anywhere, without files: the inputs from Earth Engine through monitoreo and the biophysical table
+# built from maps (biophysical: {from: maps}). The step Study area and period of the app sets the area (its polygons,
+# with ws_id, are the watersheds), the CRS and the pixel. Read the results by whole watershed, over many years.
+model: annual_water_yield
+name: awy
+area: files/study_area.gpkg           # made by the step Study area and period
+crs: EPSG:3857                        # replaced by the CRS that the step suggests for the area
+resolution: 250
+period: ['1991-01-01', '2020-12-31']
+inputs:
+  # TerraClimate (Abatzoglou et al. 2018, https://doi.org/10.1038/sdata.2017.191), about 4 km: mean annual totals
+  precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                  interannual: mean, unit: mm}
+  eto: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+        interannual: mean, unit: mm}
+  lulc: {image: ESA/WorldCover/v200, band: Map, categorical: true}   # 2021, 10 m (Zanaga et al. 2022)
+  watersheds: {file: files/study_area.gpkg}   # its polygons, field ws_id
+  # Shangguan et al. (2017, https://doi.org/10.1002/2016MS000686), in cm: only Spain in MonitorEO (see the warning
+  # of the step Check); elsewhere, the clip of your area as an image of your project (monitoreo.bedrock)
+  depth_to_root_rest_layer: {image: projects/ee-ugr-default-project/assets/monitoreo/depth_to_bedrock_soilgrids2017_es,
+                             band: BDTICM, scale: 10, unit: mm}
+  # PAWC from SoilGrids 2.0 (Poggio et al. 2021, https://doi.org/10.5194/soil-7-217-2021): water content at 33 and
+  # 1500 kPa and coarse fragments of each layer, as fractions
+  wv0033: {image: ISRIC/SoilGrids250m/v2_0/wv0033, band: 'val_{top}_{bottom}cm_mean', unit: '1'}  # already cm3/cm3 in EE
+  wv1500: {image: ISRIC/SoilGrids250m/v2_0/wv1500, band: 'val_{top}_{bottom}cm_mean', unit: '1'}
+  cfvo: {image: projects/soilgrids-isric/cfvo_mean, band: 'cfvo_{top}-{bottom}cm_mean', scale: 0.001, unit: '1'}
+  # for the biophysical table: the biome of RESOLVE (Dinerstein et al. 2017) for the root depth of Schenk & Jackson
+  # (2002), and the NDVI (MODIS, from 2001), height (Lang et al. 2023) and monthly ET0 for the annual Kc of FAO-56
+  biome: {index: BIOME, sensor: RESOLVE, categorical: true}   # class codes 1-14 (and 99, rock and ice), never averaged
+  ndvi: {collection: MODIS/061/MOD13Q1, band: NDVI, scale: 0.0001, metric: mean, temporal: annual, interannual: mean,
+         unit: '1', period: ['2001-01-01', '2020-12-31']}
+  canopy_height: {image: users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1, band: b1, unit: m}
+  eto_monthly: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+                interannual: mean, unit: mm}
+tables:
+  # each class of WorldCover in each biome: root depth (D95 of Schenk & Jackson 2002, Table 4) and annual Kc of FAO-56
+  # weighted by ET0; ndvi_soil and ndvi_veg, the NDVI of bare soil and of full cover: percentiles of the NDVI of the
+  # area (p2, p98, as Gutman & Ignatov 1998, https://doi.org/10.1080/014311698215333) or values with a source
+  biophysical: {from: maps, ndvi_soil: p2, ndvi_veg: p98}
+parameters:
+  seasonality_constant: 5   # Z: a first guess (InVEST: 1-30); calibrate it with gauged flows

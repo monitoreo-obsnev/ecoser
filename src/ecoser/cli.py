@@ -32,7 +32,7 @@ def main(argv=None):
 		if a.command == 'check':
 			r = recipes.load(a.recipe)
 			out = problems(r)
-			for w in warnings(r):
+			for w in warnings(r) + fetch.coverage_warnings(r):
 				print(f'warning: {w}', file=sys.stderr)
 			print('\n'.join(out) or 'OK')
 			return 1 if out else 0
@@ -77,7 +77,8 @@ def problems(r):
 	for name, spec in MODELS[r['model']].TABLES.items():
 		t = r['tables'][name]
 		if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
-			out += [f'{name}: {x}' for x in _check_built(t)]
+			m = MODELS[r['model']]
+			out += [f'{name}: {x}' for x in (m.check_built(t) if hasattr(m, 'check_built') else _check_built(t))]
 			continue
 		p = tables.path_of(t)
 		rows = tables.read(p)
@@ -135,14 +136,19 @@ def _check_built(t):
 	"""The problems of the tables behind a biophysical table that ecoser builds: the Kc and, for cn: 52ic, Table 2.3
 	and the crosswalk, and that every class of the crosswalk has its Kc."""
 	from . import cn52ic
+	if t == {'from': 'maps'}:  # rain_events from the input rain_days: the model checks its inputs
+		return []
+	if not t.get('kc'):
+		return []  # the model says what is missing (check)
 	cols = ['lucode'] + [f'kc_{m}' for m in range(1, 13)]
 	if t.get('kc') == 'fao56':  # the Kc of FAO-56 shipped with ecoser: check that every class has its method
 		from . import kc as kcs
 		import os
 		import tempfile
+		legend = tables.path_of(kcs.WORLDCOVER) if t.get('lulc') == 'worldcover' else None
 		try:
 			with tempfile.TemporaryDirectory() as d:
-				rows = tables.read(kcs.class_table(os.path.join(d, 'k.csv'), cover_rows=True))
+				rows = tables.read(kcs.class_table(os.path.join(d, 'k.csv'), classes_path=legend, cover_rows=True))
 		except ValueError as e:
 			return [f'kc: {e}']
 	else:

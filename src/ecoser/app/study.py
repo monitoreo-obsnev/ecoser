@@ -26,6 +26,12 @@ AREA_LAYER = 'study_area'
 UPLOAD_EXTS = ('.zip', '.gpkg', '.geojson', '.json', '.shp', '.shx', '.dbf', '.prj', '.cpg')
 # the input of each model that the study area can be: the watersheds of the water models
 AREA_INPUTS = {'annual_water_yield': 'watersheds', 'seasonal_water_yield': 'aoi', 'crop_production': 'aggregate_polygons'}
+WATER_MODELS = ('annual_water_yield', 'seasonal_water_yield')
+# the polygons drawn on the map, kept as a file of the project (not in the recipe: they can be large), to repeat them
+DRAWN_FILE = 'files/study_area_drawn.geojson'
+WHOLE_CATCHMENTS = ('the results of Annual Water Yield and Seasonal Water Yield are only meaningful over whole '
+                    'catchments: an area that cuts one loses the water that comes from upstream. Choose watersheds of '
+                    'HydroBASINS with every basin upstream, or upload your watersheds')
 # the pixel size suggested for the area: the finest of these that keeps the grid under MAX_PIXELS
 NICE_RESOLUTIONS = (30, 50, 100, 200, 250, 500, 1000, 2000, 5000)  # 30 m: the DEM of the water models
 MAX_PIXELS = 10_000_000
@@ -98,6 +104,16 @@ def basins(bbox, level):
 	return _areas().basins_in(bbox, level)
 
 
+def area_as_input(model, source):
+	"""Whether the study area from SOURCE (its area_source) is, by default, also the input AREA_INPUTS of MODEL: always
+	for the polygons of Crop Production; for the water models only watersheds of HydroBASINS (WHOLE_CATCHMENTS)."""
+	if model not in AREA_INPUTS:
+		return False
+	if model not in WATER_MODELS:
+		return True
+	return isinstance(source, dict) and 'basin_id' in source
+
+
 def basin_region(ids, upstream=True):
 	"""The region of monitoreo of the watersheds IDS (HYBAS_IDs), each with every basin upstream of it if UPSTREAM."""
 	r = {'basin_id': [int(i) for i in ids]}
@@ -145,7 +161,8 @@ def save_bbox(folder, bbox):
 
 def save_geojson(folder, fc):
 	"""The polygons drawn on the map, FC (a GeoJSON FeatureCollection in EPSG:4326), as the study area of the project
-	FOLDER (without Earth Engine). Returns summary()."""
+	FOLDER (without Earth Engine), kept too as DRAWN_FILE to repeat them (area_source {'file': DRAWN_FILE}). Returns
+	summary()."""
 	feats = [f for f in (fc or {}).get('features', []) if (f.get('geometry') or {}).get('type') in
 	         ('Polygon', 'MultiPolygon')]
 	if not feats:
@@ -163,6 +180,8 @@ def save_geojson(folder, fc):
 		tmp = os.path.join(d, 'drawn.gpkg')
 		_write_features(tmp, rows, _wgs84())
 		_write_area(tmp, area_path(folder))
+	drawn = Path(folder) / DRAWN_FILE
+	drawn.write_text(json.dumps({'type': 'FeatureCollection', 'features': feats}), encoding='utf-8')
 	return summary(area_path(folder))
 
 
@@ -198,6 +217,10 @@ def _vector_in(folder):
 	"""The vector file of the uploaded files in FOLDER: a GeoPackage, a GeoJSON or a shapefile with its .shx, .dbf and
 	.prj."""
 	files = sorted(Path(folder).iterdir())
+	vectors = [p for p in files if p.suffix.lower() in ('.gpkg', '.geojson', '.json', '.shp')]
+	if len(vectors) > 1:
+		raise ValueError(f"several vector files ({', '.join(p.name for p in vectors)}): upload only the one of the "
+		                 'study area')
 	for ext in ('.gpkg', '.geojson', '.json'):
 		found = [p for p in files if p.suffix.lower() == ext]
 		if found:
@@ -261,7 +284,11 @@ def _write_area(src, dst):
 
 
 def _read_polygons(ds, src, ogr):
-	"""The polygon features of the first layer of DS: ([(name, geometry, hybas_id)], its CRS)."""
+	"""The polygon features of the layer of DS (it must have one): ([(name, geometry, hybas_id)], its CRS)."""
+	if ds.GetLayerCount() > 1:
+		names = ', '.join(ds.GetLayer(i).GetName() for i in range(ds.GetLayerCount()))
+		raise ValueError(f'{os.path.basename(str(src))} has {ds.GetLayerCount()} layers ({names}): save the layer of '
+		                 'the study area alone in a file and upload it')
 	lyr = ds.GetLayer(0)
 	srs = lyr.GetSpatialRef()
 	if srs is None:
@@ -301,8 +328,9 @@ def _only_polygons(g, ogr):
 
 
 def summary(path, simplify_m=50):
-	"""What the area file PATH is: {'features', 'names', 'area_km2' (geodesic), 'bounds' ([west, south, east, north],
-	degrees), 'geojson' (its polygons in EPSG:4326, simplified by about SIMPLIFY_M metres, for the map)}."""
+	"""What the area file PATH is: {'features', 'names', 'area_km2' (geodesic, overlaps counted twice), 'overlap_km2'
+	(the area where its polygons overlap: each one is a watershed of the models, so it would count twice), 'bounds'
+	([west, south, east, north], degrees), 'geojson' (its polygons in EPSG:4326, simplified by about SIMPLIFY_M metres, for the map)}."""
 	ogr = _ogr()
 	from osgeo import osr
 	ds = ogr.Open(str(path))
@@ -313,12 +341,13 @@ def summary(path, simplify_m=50):
 	src.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 	wgs = _wgs84()
 	to_wgs = osr.CoordinateTransformation(src, wgs)
-	feats, names, km2 = [], [], 0.0
+	feats, names, km2, geoms = [], [], 0.0, []
 	w, s, e, n = 180.0, 90.0, -180.0, -90.0
 	for f in lyr:
 		g = f.GetGeometryRef().Clone()
 		g.Transform(to_wgs)
 		g.AssignSpatialReference(wgs)
+		geoms.append(g)
 		km2 += g.GeodesicArea() / 1e6
 		x0, x1, y0, y1 = g.GetEnvelope()
 		w, e, s, n = min(w, x0), max(e, x1), min(s, y0), max(n, y1)
@@ -326,17 +355,32 @@ def summary(path, simplify_m=50):
 		light = g.SimplifyPreserveTopology(simplify_m / 111_000)
 		feats.append({'type': 'Feature', 'geometry': json.loads(light.ExportToJson()),
 		              'properties': {'name': f.GetField('name'), 'ws_id': f.GetField('ws_id')}})
-	return {'features': len(feats), 'names': names, 'area_km2': km2, 'bounds': [w, s, e, n],
+	overlap = 0.0
+	for i, a in enumerate(geoms):
+		for b in geoms[i + 1:]:
+			if a.Intersects(b):
+				x = a.Intersection(b)
+				if x is not None and not x.IsEmpty():
+					x.AssignSpatialReference(wgs)
+					overlap += x.GeodesicArea() / 1e6
+	return {'features': len(feats), 'names': names, 'area_km2': km2, 'bounds': [w, s, e, n], 'overlap_km2': overlap,
 	        'geojson': {'type': 'FeatureCollection', 'features': feats}}
 
 
 def suggest_crs(bounds):
 	"""A projected CRS in metres for an area of BOUNDS ([west, south, east, north], degrees): the UTM zone of its centre,
 	of ETRS89 in Europe (EPSG:258zz, as the official cartography of Spain: zones 28 to 38) and of WGS 84 elsewhere
-	(EPSG:326zz north, 327zz south)."""
+	(EPSG:326zz north, 327zz south); REGCAN95 / UTM 28N (EPSG:4083) in the Canary Islands, as their official
+	cartography; and ETRS89-LAEA Europe (EPSG:3035, equal area) for an area of Europe wider than a UTM zone (6°), where
+	UTM deforms too much."""
 	w, s, e, n = bounds
 	lon, lat = (w + e) / 2, (s + n) / 2
+	if -18.5 <= w and e <= -13 and 27.4 <= s and n <= 29.5:
+		return 'EPSG:4083'
 	zone = min(60, max(1, int(math.floor((lon + 180) / 6)) + 1))
+	europe = 34 <= lat <= 72 and -32 <= lon <= 45
+	if europe and e - w > 6:
+		return 'EPSG:3035'
 	if 34 <= lat <= 72 and 28 <= zone <= 38:
 		return f'EPSG:{25800 + zone}'
 	return f'EPSG:{(32600 if lat >= 0 else 32700) + zone}'
@@ -364,6 +408,8 @@ def describe_source(source):
 	if 'geojson' in source:
 		n = len((source['geojson'] or {}).get('features', []))
 		return f"drawn on the map ({n} polygon{'' if n == 1 else 's'})"
+	if source.get('file') == DRAWN_FILE:
+		return f'drawn on the map ({DRAWN_FILE})'
 	if 'file' in source:
 		return f"uploaded: {source['file']}"
 	if 'bbox' in source:

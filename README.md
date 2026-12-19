@@ -62,6 +62,14 @@ La app (en inglés) abre ecoser en su propia ventana (pywebview con Streamlit, c
 [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector)), sin línea de comandos:
 
 - **Proyectos**: una receta, sus ficheros y sus ejecuciones, en `~/ecoser/projects/` (`ECOSER_DATA_DIR`).
+- **Área y periodo de estudio**, el primer paso de un proyecto nuevo: el área, en un mapa (OpenStreetMap o imagen de
+  Esri), son polígonos o rectángulos dibujados en él, las cuencas de [HydroBASINS](https://doi.org/10.1002/hyp.9740)
+  de la vista que se pulsen (con toda la cuenca aguas arriba, si se quiere), un área protegida de WDPA, una unidad
+  administrativa de FAO GAUL o un municipio de España (buscados por su nombre) o un fichero subido (shapefile en zip,
+  GeoPackage, GeoJSON). Se guarda como
+  `files/study_area.gpkg` (con `ws_id`, para usarlo como las cuencas de los modelos de agua) y sugiere el CRS (la zona
+  UTM) y el píxel. El periodo se elige entre la normal climática 1991-2020, los últimos 10 años o uno, o se escribe, y
+  avisa de las entradas cuyos datos no cubren el periodo.
 - **Receta**: un formulario en el que cada entrada (raster o vector) y cada tabla CSV del modelo sale de una fuente de
   ecoser (las de las recetas de ejemplo), de una variable del catálogo de MonitorEO, de cualquier dataset de Earth
   Engine o de un fichero propio subido a la app; los parámetros del modelo, con su explicación; y el YAML, editable.
@@ -101,6 +109,17 @@ ver [App de escritorio](#app-de-escritorio)).
 Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. Toda PR que cambie lo que
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
+
+### 0.2.0 (2026-12-19)
+
+- App: el paso **Área y periodo de estudio** tras crear un proyecto, con un mapa: polígonos dibujados, cuencas de
+  HydroBASINS (con todo lo que drena a ellas), área protegida de WDPA, unidad administrativa o municipio, o fichero
+  subido; el
+  área se guarda como fichero del proyecto y es también las cuencas de los modelos de agua. CRS y píxel sugeridos.
+  Periodo con opciones y avisos sobre las fechas de los datos. Las regiones se descargan con `monitoreo`
+  (una versión con las cuencas de HydroBASINS, monitoreo-obsnev/monitoreo#315).
+- Recetas: clave `area_source`, de dónde salió el fichero del área, para repetirlo.
+- El área solo se usa por defecto como cuencas de Annual Water Yield o Seasonal Water Yield cuando son cuencas de HydroBASINS (los resultados de agua solo tienen sentido en cuencas enteras); avisos de polígonos solapados y de ficheros con varias capas; los polígonos dibujados quedan en `files/study_area_drawn.geojson`; CRS sugerido REGCAN95 en Canarias y LAEA Europa (EPSG:3035) para áreas de Europa más anchas de 6°.
 
 ### 0.1.0 (2026-12-19)
 
@@ -146,7 +165,12 @@ height (FAO-56 chapter 9, Eq. 98–101; inputs `ndvi`, monthly, and `canopy_heig
 climate (`u2`, `rhmin`) and to stomatal control (`rl`, `tmean`).
 
 **Desktop app.** `ecoser-app` opens ecoser in a window of its own (pywebview and Streamlit, like borreguil-detector):
-projects in `~/ecoser`; a form where every input (raster or vector) and every CSV table of the model comes from a
+projects in `~/ecoser`; first the study area and period of a new project, on a map: polygons or rectangles drawn on
+it, the watersheds of HydroBASINS of the view clicked on the map (each with every basin upstream, if asked), a
+protected area of WDPA, an administrative unit of FAO GAUL or a municipality of Spain (found by name) or an uploaded
+file (zipped shapefile, GeoPackage, GeoJSON), saved as `files/study_area.gpkg` (with `ws_id`, so that it is also the watersheds of the water models) with
+a suggested CRS (the UTM zone) and pixel; and the period, from presets or typed, with warnings about the dates of the
+data; a form where every input (raster or vector) and every CSV table of the model comes from a
 source of ecoser, a variable of the MonitorEO catalog, any Earth Engine dataset or a file uploaded by the user, with
 the parameters of the model explained and the YAML editable; runs in another process with a live log, saying first
 whether and with which project it computes in Earth Engine; results with a preview and summary of each raster, the
@@ -176,6 +200,16 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.2.0 (2026-12-19)*
+
+- App: the step **Study area and period** after a project is made, with a map: drawn polygons, watersheds of
+  HydroBASINS (with everything that drains into them), a protected area of WDPA, an administrative unit or
+  municipality, or an uploaded file; the area is saved as a file of the project and is also the watersheds of the water models.
+  Suggested CRS and pixel. Period with presets and warnings about the dates of the data. The regions are downloaded
+  with `monitoreo` (a version with the watersheds of HydroBASINS, monitoreo-obsnev/monitoreo#315).
+- Recipes: the key `area_source`, where the area file came from, to repeat it.
+- The area is by default the watersheds of Annual Water Yield or Seasonal Water Yield only when it is watersheds of HydroBASINS (water results are only meaningful over whole catchments); warnings for overlapping polygons and for files with several layers; drawn polygons are kept in `files/study_area_drawn.geojson`; suggested CRS REGCAN95 in the Canary Islands and LAEA Europe (EPSG:3035) for areas of Europe wider than 6°.
 
 *0.1.0 (2026-12-19)*
 

@@ -3,6 +3,7 @@ the parameter tables and what the app is. Run it with the launcher (python -m ec
 checks and the run are those of the command line (recipe.load, cli.problems, fetch.monitoreo_recipe, run.run)."""
 
 import json
+import math
 import sys
 import zlib
 from pathlib import Path
@@ -13,12 +14,12 @@ import yaml
 if __package__ in (None, ''):  # Streamlit runs this file as a script: import the package by its name
 	sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from ecoser import __version__, fetch, tables  # noqa: E402
-from ecoser.app import projects, results, sources  # noqa: E402
+from ecoser.app import mapdraw, projects, results, sources, study  # noqa: E402
 from ecoser.models import MODELS  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
 st.set_page_config(page_title='ecoser', page_icon=str(ASSETS / 'icon.png'), layout='wide')
-PAGES = ('Projects', 'Recipe', 'Run', 'Results', 'Parameter tables', 'About')
+PAGES = ('Projects', 'Study area and period', 'Recipe', 'Run', 'Results', 'Parameter tables', 'About')
 DISCLAIMER = ('InVEST® is a registered trademark of Stanford University. ecoser is not affiliated with nor endorsed by '
               'the Natural Capital Alliance or Stanford University.')
 
@@ -93,7 +94,7 @@ def page_projects():
 		if st.form_submit_button('Create project', type='primary'):
 			try:
 				folder = projects.create(name, tpl)
-				go(page='Recipe', project=folder.name)
+				go(page='Study area and period', project=folder.name)
 			except ValueError as e:
 				st.error(str(e))
 	st.subheader('Models')
@@ -108,6 +109,258 @@ def page_projects():
 			last = projects.status(runs[0]).get('state') if runs else 'no runs yet'
 			st.write(f"**{name}**: {len(runs)} run{'' if len(runs) == 1 else 's'} (last: {last})")
 
+
+AREA_WAYS = ('Draw on the map', 'Watersheds (HydroBASINS)', 'Protected area (WDPA)',
+             'Administrative unit or municipality', 'Upload a vector file')
+
+
+def page_study(folder):
+	st.title(f'Study area and period of {folder.name}')
+	st.write('First say where and when: the study area (polygons drawn on the map, watersheds of HydroBASINS, a '
+	         'protected area, an administrative unit or a file of yours) becomes a vector file of the project, files/study_area.gpkg, '
+	         'which the inputs of Earth Engine are downloaded over and the water models take as their watersheds; '
+	         'the period is that of the variables that change in time (precipitation, evapotranspiration...). The '
+	         'regions of MonitorEO are computed in Google Earth Engine with the account chosen in the sidebar.')
+	try:
+		raw = yaml.safe_load(projects.recipe_text(folder)) or {}
+		if not isinstance(raw, dict):
+			raise ValueError('the recipe is not a mapping of keys')
+	except (yaml.YAMLError, ValueError) as e:
+		st.error(f'The recipe cannot be read ({e}): correct it in the tab Recipe (YAML) of the page Recipe.')
+		return
+	try:
+		study.check_monitoreo()
+	except study.MonitoreoTooOld as e:
+		_monitoreo_too_old(e)
+	path = study.area_path(folder)
+	current = None
+	if path.exists() and study.is_area_file(raw.get('area')):
+		try:
+			current = study.summary(path)
+		except ValueError as e:
+			st.warning(str(e))
+	st.subheader('1. Study area')
+	if current:
+		st.success(f"Study area: {current['features']} polygon{'' if current['features'] == 1 else 's'} "
+		           f"({', '.join(str(n) for n in current['names'][:5])}{', ...' if current['features'] > 5 else ''}), "
+		           f"{current['area_km2']:,.1f} km²; {study.describe_source(raw.get('area_source'))}.")
+		if current['area_km2'] > study.LARGE_AREA_KM2:
+			st.warning(f"A large area ({current['area_km2']:,.0f} km²): its downloads take long; consider a coarser "
+			           'pixel.')
+	elif isinstance(raw.get('area'), dict):
+		st.info(f"The recipe has the region of MonitorEO {raw['area']} as its area (in the YAML). Choose it below to "
+		        'make it a file of the project, which the water models need as their watersheds.')
+	elif raw.get('area'):
+		st.info(f"The recipe has the area {raw['area']} (chosen on the page Recipe or in the YAML). Choose a study "
+		        'area below to replace it.')
+	way = st.radio('How', AREA_WAYS, horizontal=True, key=f'way_{folder.name}')
+	choice = None  # (source, function to make the file)
+	try:
+		if way == AREA_WAYS[0]:
+			st.caption('Draw one or more polygons or rectangles with the tools of the map (left); edit, move or remove '
+			           'them with the same tools. The imagery of the layers button (right) helps to follow the terrain.')
+			drawn = mapdraw.study_map(f'draw_{folder.name}', area=current['geojson'] if current else None,
+			                          draw=True)['drawn']
+			if drawn:
+				n = len(drawn.get('features', []))
+				st.write(f"{n} drawn polygon{'' if n == 1 else 's'}.")
+				choice = ({'file': study.DRAWN_FILE}, lambda fc=drawn: study.save_geojson(folder, fc))
+		elif way == AREA_WAYS[1]:
+			choice = _basin_picker(folder, current)
+		elif way == AREA_WAYS[2]:
+			text = st.text_input('Name of the protected area (contains)', key=f'wdpa_{folder.name}',
+			                     placeholder='e.g. Sierra Nevada')
+			if text:
+				found = _cached_find('wdpa', text)
+				if found:
+					label = st.selectbox('Protected areas found', [f[0] for f in found], key=f'wdpas_{folder.name}')
+					region = dict(found)[label]
+					choice = (region, lambda r=region: study.save_region(folder, r))
+				else:
+					st.info('No protected area of WDPA has that name.')
+		elif way == AREA_WAYS[3]:
+			c1, c2, c3 = st.columns([3, 2, 1])
+			text = c1.text_input('Name (contains)', key=f'adm_{folder.name}', placeholder='e.g. Granada, Monachil')
+			level = c2.selectbox('Level', (1, 2, 3), index=1, key=f'admlev_{folder.name}',
+			                     format_func=lambda v: {1: '1: region, state (FAO GAUL)',
+			                                            2: '2: province, district (FAO GAUL)',
+			                                            3: '3: municipality of Spain (IGN)'}[v])
+			country = c3.text_input('Country (ISO3)', key=f'admc_{folder.name}', placeholder='ESP')
+			if text:
+				found = _cached_find('admin', text, level, country.strip().upper() or None)
+				if found:
+					label = st.selectbox('Units found', [f[0] for f in found], key=f'adms_{folder.name}')
+					region = dict(found)[label]
+					choice = (region, lambda r=region: study.save_region(folder, r))
+				else:
+					st.info('No administrative unit has that name at that level.')
+		elif way == AREA_WAYS[4]:
+			ups = st.file_uploader('A zipped shapefile (.zip with .shp, .shx, .dbf and .prj), a GeoPackage or a '
+			                       'GeoJSON; or the parts of a shapefile together', accept_multiple_files=True,
+			                       type=[e.lstrip('.') for e in study.UPLOAD_EXTS], key=f'aup_{folder.name}')
+			if ups:
+				files = [(u.name, u.getvalue()) for u in ups]
+				choice = ({'file': ', '.join(n for n, _ in files)}, lambda f=files: study.save_upload(folder, f))
+	except Exception as e:  # noqa: BLE001 (Earth Engine: no connection, no account; an old monitoreo, said above)
+		st.error(f'Could not search: {e}')
+	if way not in AREA_WAYS[:2]:
+		mapdraw.study_map(f'map_{folder.name}', area=current['geojson'] if current else None)
+	c1, c2 = st.columns([2, 3])
+	as_input = False
+	if raw.get('model') in study.AREA_INPUTS:
+		default = study.area_as_input(raw['model'], choice[0] if choice else raw.get('area_source'))
+		as_input = c2.checkbox(f"Use it also as the {study.AREA_INPUTS[raw['model']].replace('_', ' ')} of the model",
+		                       value=default, key=f'asin_{folder.name}_{AREA_WAYS.index(way)}')
+		if raw['model'] in study.WATER_MODELS and not default:
+			c2.caption(study.WHOLE_CATCHMENTS[0].upper() + study.WHOLE_CATCHMENTS[1:] + '.')
+	if c1.button('Use as the study area', type='primary', disabled=choice is None, key=f'useb_{folder.name}'):
+		with st.spinner('Making the area file (the regions of MonitorEO are downloaded from Earth Engine)...'):
+			try:
+				if not ({'file', 'bbox', 'geojson'} & set(choice[0])):  # a region of MonitorEO: Earth Engine
+					study.connect(_ee_project())
+				made = choice[1]()
+				crs, res = study.grid_for(made, raw)
+				study.apply_area(folder, json.loads(json.dumps(choice[0])), crs, res, as_input)
+				st.session_state[f'study_msg_{folder.name}'] = (
+					f"Saved files/study_area.gpkg: {made['features']} polygon(s), {made['area_km2']:,.1f} km². "
+					f"Grid: CRS {crs}, pixel {res} m (change them below)."
+					+ (f" Its polygons overlap over {made['overlap_km2']:,.1f} km²: as watersheds, the models would "
+					   'count that area twice; join them or remove the overlap.' if made.get('overlap_km2', 0) > 0.01
+					   else ''))
+				st.rerun()
+			except Exception as e:  # noqa: BLE001 (MonitoreoTooOld included: the button is at the top of the page)
+				st.error(str(e))
+	msg = st.session_state.pop(f'study_msg_{folder.name}', None)
+	if msg:
+		st.success(msg)
+	if current:
+		c1, c2, c3 = st.columns([2, 1, 1])
+		crs = c1.text_input('CRS (projected, in metres)', value=str(raw.get('crs') or study.suggest_crs(current['bounds'])),
+		                    key=f'scrs_{folder.name}', help=f"Suggested: {study.suggest_crs(current['bounds'])} (the UTM "
+		                                                     'zone of the centre of the area).')
+		try:
+			res0 = float(raw.get('resolution') or study.suggest_resolution(current['area_km2']))
+		except (TypeError, ValueError):
+			res0 = 100.0
+		res = c2.number_input('Pixel size (m)', min_value=1.0, max_value=100000.0, value=res0, key=f'sres_{folder.name}',
+		                      help=f"Suggested: {study.suggest_resolution(current['area_km2'])} m (at most "
+		                           f'{study.MAX_PIXELS / 1e6:.0f} million pixels).')
+		if c3.button('Save grid', key=f'sgrid_{folder.name}', disabled=(crs, res) == (str(raw.get('crs')), res0)):
+			study.apply_area(folder, raw.get('area_source', {'file': study.AREA_FILE}), crs.strip(), res, False)
+			st.rerun()
+	st.subheader('2. Study period')
+	st.caption(study.PERIOD_MEANING.get(raw.get('model'), ''))
+	per = raw.get('period') if isinstance(raw.get('period'), (list, tuple)) and len(raw['period']) == 2 else None
+	presets = study.presets()
+	options = list(presets) + ['Other']
+	now = next((k for k, v in presets.items() if per and list(v) == [str(p) for p in per]), 'Other' if per else options[0])
+	pick = st.radio('Period', options, index=options.index(now), horizontal=True, key=f'per_{folder.name}')
+	if pick == 'Other':
+		c1, c2 = st.columns(2)
+		start = c1.text_input('Start (YYYY-MM-DD)', value=str(per[0]) if per else '', key=f'ps_{folder.name}')
+		end = c2.text_input('End (YYYY-MM-DD)', value=str(per[1]) if per else '', key=f'pe_{folder.name}')
+	else:
+		start, end = presets[pick]
+	try:
+		start, end = study.check_period(start, end)
+		for w in study.period_warnings(raw, start, end):
+			st.warning(w)
+		if st.button('Save period', disabled=per is not None and [start, end] == [str(p) for p in per],
+		             key=f'sper_{folder.name}'):
+			study.apply_period(folder, start, end)
+			st.rerun()
+	except ValueError as e:
+		st.error(str(e))
+	if current and raw.get('period'):
+		st.info('Next: choose the data of each input and the tables on the page Recipe.')
+		if st.button('Go to the recipe', key=f'gorec_{folder.name}'):
+			go(page='Recipe')
+
+
+def _ee_project():
+	return projects.ee_project()
+
+
+@st.cache_data(show_spinner='Searching...', ttl=3600)
+def _find(kind, text, level=None, country=None, project=None):
+	if kind == 'wdpa' or level in (1, 2):  # the municipalities of Spain need no Earth Engine
+		study.connect(project)
+	if kind == 'wdpa':
+		return study.find_protected_areas(text)
+	return study.find_admin_units(text, level, country)
+
+
+def _cached_find(kind, text, level=None, country=None):
+	return _find(kind, text.strip(), level, country, _ee_project())
+
+
+@st.cache_data(show_spinner='Downloading the watersheds of HydroBASINS from Earth Engine...', ttl=3600)
+def _basins(bbox, level, project=None):
+	study.connect(project)
+	return study.basins(list(bbox), level)
+
+
+def _basin_picker(folder, current):
+	"""Show the watersheds of HydroBASINS of a level in the view of the map and let the user select some: returns
+	(region, function that saves them) or None."""
+	st.caption('HydroBASINS (Lehner & Grill 2013, https://doi.org/10.1002/hyp.9740) divides the land into nested '
+	           'watersheds, from level 1 (continents) to 12 (a few km²). Move the map to your study, press *Show the '
+	           'watersheds of this view*, click the ones of your study (click again to drop one) and, to model a '
+	           'whole catchment, keep every basin upstream. Its borders come from a DEM of about 450 m (15 arc-seconds) '
+	           'and differ from those of the finer DEM of the model; the outlet of a watershed is that of its basin, '
+	           'so for the catchment of a gauge choose level 12 or upload the catchment delineated on your DEM.')
+	level = st.select_slider('Level of HydroBASINS', options=list(range(4, 13)), value=8, key=f'blev_{folder.name}')
+	shown = st.session_state.get(f'bshown_{folder.name}')
+	fc = None
+	if shown:
+		try:
+			fc = _basins(shown[0], shown[1], _ee_project())
+		except Exception as e:  # noqa: BLE001 (too many basins, or Earth Engine: the map stays, for another view)
+			st.warning(f'Could not show the watersheds: {e}')
+			st.session_state.pop(f'bshown_{folder.name}', None)
+	if fc:
+		for f in fc.get('features', []):
+			p = f.setdefault('properties', {})
+			p['name'] = f"HydroBASINS {p.get('HYBAS_ID')}: {p.get('SUB_AREA') or 0:,.0f} km², upstream " \
+			            f"{p.get('UP_AREA') or 0:,.0f} km²"
+	state = mapdraw.study_map(f'bmap_{folder.name}', area=current['geojson'] if current else None, basins=fc,
+	                          ask_view='Show the watersheds of this view', bounds=current['bounds'] if current else None)
+	if state['view'] and (tuple(round(x, 4) for x in state['view']), level) != (shown or (None, None)):
+		st.session_state[f'bshown_{folder.name}'] = (tuple(round(x, 4) for x in state['view']), level)
+		st.rerun()
+	if shown and shown[1] != level:
+		st.info('Press *Show the watersheds of this view* again for the watersheds of this level.')
+	known = {int(f['properties']['HYBAS_ID']) for f in (fc or {}).get('features', [])}
+	ids = [i for i in state['selected'] if i in known]
+	if len(ids) < len(state['selected']):
+		st.caption('Only the selected watersheds of the view shown count: show a view with all of them.')
+	upstream = st.checkbox('With every basin upstream of each one (the whole catchment that drains into it)', value=True,
+	                       key=f'bup_{folder.name}')
+	if not ids:
+		if fc:
+			st.info('Click the watersheds of your study on the map.')
+		return None
+	st.write(f"Selected: {', '.join(str(i) for i in ids)}")
+	region = study.basin_region(ids, upstream)
+	return region, lambda r=region: study.save_region(folder, r)
+
+
+def _monitoreo_too_old(e):
+	"""Say that the installed monitoreo cannot make the study areas, with a button that installs its latest release."""
+	st.error(f'{e}.')
+	if st.button('Update monitoreo now', key='update_monitoreo'):
+		from ecoser import update
+		with st.spinner('Installing the latest release of monitoreo...'):
+			try:
+				before = update.installed()
+				after = update.ensure_latest(install=True, log=lambda *a: None)
+				if after == before:
+					st.warning(f'monitoreo {before} is its latest release, which cannot make them yet: wait for the next '
+					           'one (or draw the area, upload it or give a rectangle, which need no monitoreo).')
+				else:
+					st.success(f'Installed monitoreo {after}: close the app and open it again to use it.')
+			except Exception as err:  # noqa: BLE001
+				st.error(f'Could not update it: {err}')
 
 def page_recipe(folder):
 	st.title(f'Recipe of {folder.name}')
@@ -557,6 +810,8 @@ if page == 'Projects' or (folder is None and page not in ('Parameter tables', 'A
 	if page not in ('Projects',):
 		st.info('Create a project first.')
 	page_projects()
+elif page == 'Study area and period':
+	page_study(folder)
 elif page == 'Recipe':
 	page_recipe(folder)
 elif page == 'Run':

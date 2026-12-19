@@ -19,7 +19,7 @@ authors:
     orcid: "https://orcid.org/0000-0001-8988-4540"
 # concept DOI of Zenodo: always the last release (each release has its own DOI too)
 doi: 10.5281/zenodo.25419691
-version: "0.1.0"
+version: "0.2.0"
 date-released: "2026-12-19"
 repository-code: "https://github.com/monitoreo-obsnev/ecoser"
 url: "https://github.com/monitoreo-obsnev/ecoser/wiki"

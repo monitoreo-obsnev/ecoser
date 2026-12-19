@@ -6,6 +6,7 @@ import json
 import os
 
 from . import __version__, fetch, prep, recipe as recipes, tables
+from . import models
 from .models import MODELS
 
 
@@ -17,9 +18,27 @@ def prepare(r, folder, log=print):
 	os.makedirs(folder, exist_ok=True)
 	paths.update(fetch.download(r, os.path.join(folder, 'monitoreo'), log=log))
 	for name, path in list(paths.items()):
-		if m.INPUTS[name].get('categorical') and path.lower().endswith(('.tif', '.tiff')):
+		if m.INPUTS[models.base(name)].get('categorical') and _is_raster(path):
 			paths[name] = prep.raster_codes(path, os.path.join(folder, f'{name}_codes.tif'))
+	for name, path in list(paths.items()):
+		if m.INPUTS.get(name, {}).get('kind') == 'vector':
+			paths[name] = prep.vector_to_crs(path, r['crs'], os.path.join(folder, f'{name}.gpkg'))
+	if isinstance(r['area'], str):
+		outside = None
+		for name, path in list(paths.items()):
+			if _is_raster(path):
+				paths[name], outside = prep.mask_outside(path, r['area'], os.path.join(folder, f'{name}_area.tif'),
+				                                         r.get('layer'))
+		if outside is not None:
+			log(f'inputs masked to the study area ({outside:.1%} of the last grid is outside it)')
+	else:
+		log('the area is a region of MonitorEO: the inputs cover its rectangle, and the totals of InVEST include the '
+		    'pixels around it')
 	return paths
+
+
+def _is_raster(path):
+	return str(path).lower().endswith(('.tif', '.tiff'))
 
 
 def invest_tables(r, folder):
@@ -38,9 +57,12 @@ def run(recipe, workspace, update=True, log=print):
 	"""Run RECIPE (a YAML path or a dictionary) in WORKSPACE, first installing the latest release of monitoreo if
 	UPDATE (see update.py). Returns the file registry of InVEST."""
 	r = recipes.load(recipe)
+	before = _version('monitoreo')
 	if update and fetch.ee_inputs(r):
 		from . import update as updates
 		updates.ensure_latest(log=log)
+	elif fetch.ee_inputs(r):
+		log(f'monitoreo {before}: not checked against its latest release (no update)')
 	m = MODELS[r['model']]
 	os.makedirs(workspace, exist_ok=True)
 	paths = prepare(r, os.path.join(workspace, 'inputs'), log)
@@ -51,8 +73,9 @@ def run(recipe, workspace, update=True, log=print):
 	if problems:
 		raise ValueError('InVEST: ' + '; '.join(f"{', '.join(keys)}: {msg}" for keys, msg in problems))
 	with open(os.path.join(workspace, 'ecoser_run.json'), 'w', encoding='utf-8') as f:
-		json.dump({'ecoser': __version__, 'monitoreo': _version('monitoreo'), 'natcap.invest': _version('natcap.invest'),
-		           'model': r['model'], 'args': args}, f, indent=1, default=str)
+		json.dump({'ecoser': __version__, 'monitoreo': _version('monitoreo'), 'monitoreo_before_update': before,
+		           'natcap.invest': _version('natcap.invest'), 'model': r['model'], 'args': args}, f, indent=1,
+		          default=str)
 	return model.execute(args)
 
 

@@ -11,6 +11,8 @@ it); a recipe of local files alone needs no Earth Engine.
 
 import os
 
+from . import models
+
 EE_KEYS = {'index', 'sensor', 'collection', 'ref', 'image', 'band', 'band_reducer', 'scale', 'offset', 'unit',
            'terrain', 'metric', 'temporal', 'interannual', 'season', 'quality', 'resample', 'aggregate',
            'exclude_landcover', 'where', 'categorical'}
@@ -33,7 +35,12 @@ def monitoreo_recipe(recipe):
 		v = {'name': name, **spec}
 		# categorical: true goes to monitoreo as it is: class codes never interpolated nor averaged, the majority class
 		# (mode) on pixels bigger than those of the layer (monitoreo.variable.check_categorical, since v0.3.114)
-		variables.append(v)
+		if _monthly(recipe, name):
+			# twelve variables: the mean over the years of the period of each calendar month (its total in a year:
+			# temporal annual over a season of one month, then the interannual mean), named NAME_m01 ... NAME_m12
+			variables += [{**v, 'name': f'{name}_m{m:02d}', 'season': models.month_season(m)} for m in range(1, 13)]
+		else:
+			variables.append(v)
 	out = {'crs': recipe['crs'], 'study': {'resolution': recipe['resolution'], 'buffer': 0, 'drive': False},
 	       'variables': variables}
 	for k in ('project', 'period', 'season'):
@@ -65,4 +72,9 @@ def download(recipe, folder, log=print):
 		raise RuntimeError(f"monitoreo could not download every input: failed {res.get('failed')}, pending "
 		                   f"{res.get('pending')}")
 	files = [s['file'] for s in plan.specs]  # in the order of the variables
-	return {name: os.path.join(folder, f) for name, f in zip(ee_inputs(recipe), files)}
+	return {v['name']: os.path.join(folder, f) for v, f in zip(mr['variables'], files)}
+
+
+def _monthly(recipe, name):
+	m = models.MODELS.get(recipe.get('model'))
+	return bool(m and m.INPUTS.get(name, {}).get('monthly'))

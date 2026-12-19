@@ -1,0 +1,27 @@
+# Seasonal Water Yield in gauged watersheds of Andalucía (pilot). A sketch: the local files (watersheds of the ROEA
+# gauges in natural regime, hydrologic soil groups) and the tables are still to be made.
+model: seasonal_water_yield
+name: andalucia
+area: cuencas_roea_andalucia.gpkg     # whole watersheds upstream of the gauges: the routing needs the whole basin
+crs: EPSG:25830
+resolution: 100
+period: ['1991-01-01', '2020-12-31']
+inputs:
+  # monthly: ecoser downloads the mean total of each calendar month (twelve rasters) and writes the table of InVEST
+  precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                  interannual: mean, unit: mm}
+  eto: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+        interannual: mean, unit: mm}
+  lulc: {image: ESA/WorldCover/v200, band: Map, categorical: true}
+  dem: {image: COPERNICUS/DEM/GLO30_2024_1, band: DEM, unit: m}
+  soil_group: {file: grupos_hidrologicos.tif}   # 1-4 (A-D): HYSOGs250m (Ross et al. 2018) or the soils of 5.2-IC
+  aoi: {file: cuencas_roea_andalucia.gpkg}
+tables:
+  biophysical: swy_biophysical_plantilla.csv   # CN by soil group (Témez 1987 / 5.2-IC, prep.cn_from_p0) and Kc
+  rain_events: swy_rain_events_plantilla.csv   # days with rain per month, e.g. from the AEMET stations
+parameters:
+  threshold_flow_accumulation: 1000   # pixels (10 km2 at 100 m): to be set from the streams of the area
+  alpha_m: 1/12
+  beta_i: 1
+  gamma: 1
+  flow_dir_algorithm: MFD

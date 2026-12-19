@@ -86,6 +86,13 @@ def check(r):
 			out.append(f'input {name!r} is a vector: give file:')
 		elif m.INPUTS[name].get('categorical') and 'file' not in spec and not spec.get('categorical'):
 			out.append(f'input {name!r} holds class codes: add categorical: true (never interpolated nor averaged)')
+		elif m.INPUTS[name].get('monthly') and 'file' not in spec:
+			if spec.get('season'):
+				out.append(f'input {name!r} is monthly: ecoser gives each month its season, so leave season out')
+			if 'collection' in spec and (spec.get('temporal') != 'annual' or spec.get('metric') != 'sum'
+			                             or spec.get('interannual', 'mean') != 'mean'):
+				out.append(f'input {name!r} is the mean total of each month: give metric: sum, temporal: annual '
+				           '(the total of the month in each year) and interannual: mean')
 	if not r.get('period') and any(_needs_period(s) for s in inputs.values() if isinstance(s, dict)):
 		out.append('period is required for the inputs from image collections')
 	for name in m.required_tables(r.get('parameters') or {}):

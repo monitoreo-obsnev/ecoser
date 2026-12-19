@@ -92,3 +92,26 @@ def test_connect_as_ecoser_with_the_shared_account_without_a_project():
 def test_connect_with_a_monitoreo_that_does_not_know_ecoser():
 	s = FakeServices(('python',))
 	assert fetch.connect(s) is None and s.app is None
+
+
+SWY = os.path.join(HERE, '..', 'recipes', 'andalucia_swy.yaml')
+
+
+def test_swy_recipe_has_twelve_variables_per_monthly_input():
+	r = recipe.load(SWY)
+	assert recipe.check(r) == []
+	names = [v['name'] for v in fetch.monitoreo_recipe(r)['variables']]
+	assert names[:12] == [f'precipitation_m{m:02d}' for m in range(1, 13)]
+	assert names[12:24] == [f'eto_m{m:02d}' for m in range(1, 13)] and names[24:] == ['lulc', 'dem']
+	jul = fetch.monitoreo_recipe(r)['variables'][6]
+	assert jul['season'] == ['07-01', '07-31'] and jul['temporal'] == 'annual' and jul['metric'] == 'sum'
+
+
+@pytest.mark.parametrize('change, text', [
+	({'season': ['01-01', '03-31']}, 'leave season out'),
+	({'temporal': 'monthly'}, 'metric: sum, temporal: annual'),
+])
+def test_monthly_input_problems(change, text):
+	r = recipe.load(SWY)
+	r['inputs']['precipitation'].update(change)
+	assert any(text in p for p in recipe.check(r)), recipe.check(r)

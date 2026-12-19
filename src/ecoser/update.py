@@ -62,6 +62,6 @@ def ensure_latest(install=True, log=print):
 		return current
 	log(f'monitoreo {current or "(none)"} -> {newest} ({tag})')
 	if install:
-		subprocess.run([sys.executable, '-m', 'pip', 'install', '--upgrade', f'monitoreo @ git+{REPO}@{tag}'],
+		subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', '--upgrade', f'monitoreo @ git+{REPO}@{tag}'],
 		               check=True)
 	return newest

@@ -401,6 +401,11 @@ def page_recipe(folder):
 		else:
 			st.success('The recipe and its tables are ready to run.')
 		if r is not None:
+			from ecoser import cli
+			said = cli.warnings(r)
+			if said:
+				st.warning('Where the values come from:\n\n' + '\n'.join(f'- {w}' for w in said)
+				           + ('' if problems else '\n\nIt runs, but its results cannot be traced to these values.'))
 			_inputs_table(r)
 			with st.expander('What MonitorEO will download (its recipe)'):
 				try:

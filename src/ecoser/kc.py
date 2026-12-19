@@ -310,8 +310,8 @@ def expand_cover(table_path, out_path, pairs, groups, source):
 			r = dict(by[base], lucode=base * 100 + i)
 			if i != CROP_BIN:
 				r.update({f'kc_{m}': round(v, 3) for m, v in zip(range(1, 13), groups[(base, i)])})
-				head = r['source'].split('; Kc: ')[0]
+				head = r.get('source', '').split('; Kc: ')[0]
 				r['source'] = f'{head}; Kc: {source}'
-				r['scope'] = r['scope'].split('; Kc: ')[0] + '; Kc: monthly NDVI and height of the pixels, no water stress'
+				r['scope'] = r.get('scope', '').split('; Kc: ')[0] + '; Kc: monthly NDVI and height of the pixels, no water stress'
 			w.writerow(r)
 	return out_path

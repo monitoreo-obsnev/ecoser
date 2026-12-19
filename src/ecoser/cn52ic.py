@@ -120,9 +120,9 @@ def biophysical(kc_path, out_path, practice, formula, codes=None, table=TABLE, c
 			            'source': f"CN: {ref['source']}, P0i of {used[k]}, "
 			                      f"{'P0 = P0i (beta 1)' if beta == 1 else f'P0 = P0i * beta {beta:g}'}, "
 			                      f"CN = {_formula_text(formula)}; "
-			                      f"Kc: {k_row['source']}",
+			                      f"Kc: {k_row.get('source', '')}",
 			            'doi': '; '.join(d for d in (SOURCE_DOI, k_row.get('doi', '').strip()) if d),
-			            'scope': f"CN: {ref['scope']}, crosswalk {crosswalk} to CORINE level 3; Kc: {k_row['scope']}"})
+			            'scope': f"CN: {ref['scope']}, crosswalk {crosswalk} to CORINE level 3; Kc: {k_row.get('scope', '')}"})
 	return out_path
 
 
@@ -155,6 +155,6 @@ def biophysical_from_cn(kc_path, out_path, codes, factor=1000, origin='the raste
 		for c, cn in pairs:
 			r = kc[c]
 			w.writerow({'lucode': c * factor + cn, **{f'cn_{g}': cn for g in GROUPS}, **{k: r[k] for k in kc_cols},
-			            'source': f"CN: {origin} (rounded to whole numbers); Kc: {r['source']}",
-			            'doi': r.get('doi', ''), 'scope': f"Kc: {r['scope']}"})
+			            'source': f"CN: {origin} (rounded to whole numbers); Kc: {r.get('source', '')}",
+			            'doi': r.get('doi', ''), 'scope': f"Kc: {r.get('scope', '')}"})
 	return out_path

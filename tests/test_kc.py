@@ -44,7 +44,7 @@ def test_class_table_has_crop_classes_with_sources(tmp_path):
 	full = {int(r['lucode']) for r in tables.read(kc.class_table(str(tmp_path / 'f.csv'), cover_rows=True))}
 	assert len(full) == 44
 	cols = ['lucode'] + [f'kc_{m}' for m in range(1, 13)]
-	assert tables.check(list(rows.values()), cols) == []
+	assert tables.check(list(rows.values()), cols, strict=True) == []  # every row with its source
 
 
 def test_kc_cover_fao56_example_41():

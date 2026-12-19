@@ -3,6 +3,7 @@ ecoser update. Everything it does works without AI."""
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__, fetch, recipe as recipes, tables
@@ -26,7 +27,10 @@ def main(argv=None):
 	a = p.parse_args(argv)
 	try:
 		if a.command == 'check':
-			out = problems(recipes.load(a.recipe))
+			r = recipes.load(a.recipe)
+			out = problems(r)
+			for w in warnings(r):
+				print(f'warning: {w}', file=sys.stderr)
 			print('\n'.join(out) or 'OK')
 			return 1 if out else 0
 		if a.command == 'plan':
@@ -60,7 +64,50 @@ def problems(r):
 		if isinstance(t, dict):  # built by ecoser when it runs: check the tables it starts from
 			out += [f'{name}: {x}' for x in _check_built(t)]
 			continue
-		out += [f'{name}: {x}' for x in tables.check(tables.read(tables.path_of(t)), spec['columns'])]
+		p = tables.path_of(t)
+		rows = tables.read(p)
+		out += [f'{name}: {x}' for x in tables.check(rows, spec['columns'], strict=tables.is_ecoser(p))]
+		if 'lucode' in spec['columns'] and not spec.get('passthrough'):
+			out += [f'{name}: {x}' for x in _codes(r, MODELS[r['model']], rows)]
+	return out
+
+
+def _codes(r, m, rows):
+	"""The codes of the local land cover rasters of the recipe R without a row lucode in ROWS (those of Earth Engine
+	are checked when the run has them)."""
+	out = []
+	for k, spec in m.INPUTS.items():
+		f = ((r.get('inputs') or {}).get(k) or {}).get('file')
+		if not (spec.get('categorical') and f and str(f).lower().endswith(('.tif', '.tiff')) and os.path.exists(f)):
+			continue
+		try:
+			missing = tables.missing_codes(rows, tables.raster_codes(f))
+		except Exception:  # noqa: BLE001 (a raster GDAL cannot read: the run says it)
+			continue
+		if missing:
+			out.append(f"the land cover {os.path.basename(f)} has codes without a row lucode: "
+			           f"{', '.join(map(str, missing[:20]))}")
+	return out
+
+
+def warnings(r, built_only=False):
+	"""What the tables of the user of the loaded recipe R lack to say where their values come from (tables.warnings):
+	they run, but their results cannot be traced to their values. A list of texts. BUILT_ONLY: only those of the
+	tables a built table starts from (the Kc of the user), which the run does not read itself."""
+	from .models import MODELS
+	out = []
+	for name, spec in MODELS[r['model']].TABLES.items():
+		t = r['tables'].get(name)
+		if isinstance(t, dict) and t.get('kc') and t['kc'] != 'fao56':
+			name, t = f'{name}: kc', t['kc']
+		elif not isinstance(t, str) or spec.get('passthrough') or built_only:
+			continue
+		try:
+			info = {}
+			rows = tables.read(tables.path_of(t), info)
+			out += [f'{name}: {x}' for x in tables.warnings(rows) + tables.read_notes(info)]
+		except (OSError, ValueError):
+			pass  # problems says it
 	return out
 
 
@@ -79,8 +126,9 @@ def _check_built(t):
 		except ValueError as e:
 			return [f'kc: {e}']
 	else:
-		rows = tables.read(tables.path_of(t['kc']))
-	out = [f'kc: {x}' for x in tables.check(rows, cols)]
+		p = tables.path_of(t['kc'])
+		rows = tables.read(p)
+	out = [f'kc: {x}' for x in tables.check(rows, cols, strict=t.get('kc') != 'fao56' and tables.is_ecoser(p))]
 	if t.get('cn') == '52ic' and not out:
 		crosswalk = tables.path_of(t['crosswalk']) if t.get('crosswalk') else cn52ic.CROSSWALK
 		try:

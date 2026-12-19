@@ -7,6 +7,13 @@ InVEST reads (see models.*.TABLES) and, on every row, where its values come from
 
 and, optionally, <column>_min and <column>_max: the range of a value for a Monte Carlo of the parameters (to come).
 
+The tables of ecoser must have source and scope on every row (check with strict). A table of the user may come as
+InVEST reads it, without them (e.g. one of a project of the InVEST Workbench): it runs, with a warning (warnings) that
+its values have no source, which the run keeps in ecoser_run.json. Its columns are read as InVEST reads them: names
+in any case (LULC_veg, Kc), separated by commas, semicolons or tabs, in UTF-8 (with or without the BOM of Excel) or
+cp1252, with decimal commas when the separator is ';' (the Excel of Spain), and empty rows dropped. Every code of the
+land cover must have its row lucode (missing_codes), which the run checks before InVEST. The tables of tablas/ are always checked with strict (is_ecoser).
+
 The tables published for everybody are listed in tablas/tablas.json with their SHA-256, as the models of
 borreguil-detector (modelos.json): the app downloads those it lacks or that changed, and checks each one with its
 hash. A table of the user (a path) is used as it is.
@@ -14,6 +21,7 @@ hash. A table of the user (a path) is used as it is.
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -33,24 +41,103 @@ def path_of(name):
 	return p
 
 
-def read(path):
-	"""The rows of the CSV at PATH (a list of dictionaries)."""
-	with open(path, newline='', encoding='utf-8') as f:
-		return list(csv.DictReader(f))
+ENCODINGS = ('utf-8-sig', 'cp1252')  # UTF-8 (with or without the BOM of Excel), else the Excel of Windows in Spanish
+DECIMAL_COMMA = re.compile(r'^\s*-?\d+,\d+\s*$')
 
 
-def check(rows, columns):
+def read(path, info=None):
+	"""The rows of the CSV at PATH (a list of dictionaries), with the names of the columns in lower case and without
+	spaces around them, as InVEST reads them; separated by commas, semicolons or tabs (csv.Sniffer on its first lines,
+	else the most frequent in its header); in UTF-8 or, failing that, cp1252 (the Excel of Windows); with ';' as
+	separator, a decimal comma (10,5) is read as a point (10.5). INFO (a dictionary), if given, gets 'encoding',
+	'delimiter' and 'decimal_comma' (whether some value had one), for a warning."""
+	raw = open(path, 'rb').read()
+	for encoding in ENCODINGS:
+		try:
+			text = raw.decode(encoding)
+			break
+		except UnicodeDecodeError:
+			continue
+	delimiter = _delimiter(text)
+	out, comma = [], False
+	for row in csv.DictReader(io.StringIO(text, newline=''), delimiter=delimiter):
+		row = {(k or '').strip().lower(): (v if isinstance(v, str) else '') for k, v in row.items()}
+		if delimiter == ';':
+			for k, v in row.items():
+				if DECIMAL_COMMA.match(v):
+					row[k], comma = v.replace(',', '.'), True
+		if any(v.strip() for v in row.values()):  # the empty rows (;;; of Excel) are dropped, as InVEST does
+			out.append(row)
+	if info is not None:
+		info.update(encoding=encoding, delimiter=delimiter, decimal_comma=comma)
+	return out
+
+
+def _delimiter(text):
+	"""The separator of the CSV TEXT: ',', ';' or tab."""
+	sample = '\n'.join(text.splitlines()[:20])
+	try:
+		return csv.Sniffer().sniff(sample, delimiters=',;\t').delimiter
+	except csv.Error:
+		first = text.split('\n', 1)[0]
+		return max((',', ';', '\t'), key=first.count)
+
+
+def read_notes(info):
+	"""Warnings of how a table was read (INFO of read): its encoding and its decimal comma."""
+	out = []
+	if info.get('encoding') == 'cp1252':
+		out.append('read as cp1252 (Windows), not UTF-8: check its accents')
+	if info.get('decimal_comma'):
+		out.append("decimal commas read as points (separator ';')")
+	return out
+
+
+def missing_codes(rows, codes):
+	"""The land cover CODES (integers of a raster) that have no row lucode in the table ROWS, sorted."""
+	have = set()
+	for row in rows:
+		try:
+			have.add(int(float((row.get('lucode') or '').strip())))
+		except ValueError:
+			pass
+	return sorted(int(c) for c in set(codes) - have)
+
+
+def raster_codes(path):
+	"""The values of the raster PATH (its first band), without NoData."""
+	import numpy as np
+	from osgeo import gdal
+	ds = gdal.Open(str(path))
+	if ds is None:
+		raise ValueError(f'cannot read the raster {path}')
+	band = ds.GetRasterBand(1)
+	a = band.ReadAsArray()
+	nd = band.GetNoDataValue()
+	vals = np.unique(a)
+	return [int(v) for v in vals if nd is None or v != nd]
+
+
+def is_ecoser(path):
+	"""Whether PATH is a table of ecoser (of tablas/), which must say where every value comes from (check strict)."""
+	root = os.path.realpath(ROOT)
+	return os.path.realpath(path).startswith(root + os.sep)
+
+
+def check(rows, columns, strict=False):
 	"""The problems of the table ROWS for the model columns COLUMNS (a list of texts; empty if none): missing
-	columns, rows without a source, empty or non-numeric values (but crop_name and path), ranges that do not hold the
-	value."""
+	columns, empty or non-numeric values (but crop_name and path), ranges that do not hold the value; with STRICT (the
+	tables of ecoser), also the columns source and scope and rows without a source, which for a table of the user are
+	only warnings."""
 	if not rows:
 		return ['the table has no rows']
 	out = [f'missing column {c!r}' for c in columns if c not in rows[0]]
-	out += [f'missing column {c!r} (where the values come from)' for c in ('source', 'scope') if c not in rows[0]]
+	if strict:
+		out += [f'missing column {c!r} (where the values come from)' for c in ('source', 'scope') if c not in rows[0]]
 	if out:
 		return out
 	for i, row in enumerate(rows, 2):  # line 1 is the header
-		if not row['source'].strip():
+		if strict and not row['source'].strip():
 			out.append(f'line {i}: no source')
 		for c in columns:
 			v = (row.get(c) or '').strip()
@@ -81,13 +168,33 @@ def check(rows, columns):
 	return out
 
 
-def for_invest(path, columns, out_path):
+def warnings(rows):
+	"""What a table of the user lacks to say where its values come from (a list of texts; empty if nothing): the
+	columns source and scope, or a source on some rows. It runs, but its results cannot be traced to their values."""
+	if not rows:
+		return []
+	missing = [c for c in ('source', 'scope') if c not in rows[0]]
+	if 'source' in missing:
+		return [f"no column {' nor '.join(missing)}: its values have no source (add the columns source, doi and scope: "
+		        'where each row comes from and where it holds)']
+	out = [f'no column scope: say where its values hold'] if missing else []
+	lines = [str(i) for i, row in enumerate(rows, 2) if not (row.get('source') or '').strip()]
+	if lines:
+		out.append(f"no source on line{'s' if len(lines) > 1 else ''} {', '.join(lines[:10])}"
+		           f"{', ...' if len(lines) > 10 else ''}")
+	return out
+
+
+def for_invest(path, columns, out_path, log=None):
 	"""Write to OUT_PATH the table at PATH with only the COLUMNS that InVEST reads (after check), and return
-	OUT_PATH. Raises ValueError with the problems of the table."""
-	rows = read(path)
-	problems = check(rows, columns)
+	OUT_PATH. Raises ValueError with the problems of the table; LOG gets its warnings."""
+	info = {}
+	rows = read(path, info)
+	problems = check(rows, columns, strict=is_ecoser(path))
 	if problems:
 		raise ValueError(f'{os.path.basename(path)}: ' + '; '.join(problems))
+	for w in (warnings(rows) + read_notes(info)) if log else []:
+		log(f'warning: {os.path.basename(path)}: {w}')
 	with open(out_path, 'w', newline='', encoding='utf-8') as f:
 		w = csv.DictWriter(f, columns)
 		w.writeheader()

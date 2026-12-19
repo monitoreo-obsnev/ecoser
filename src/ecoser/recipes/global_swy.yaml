@@ -1,0 +1,42 @@
+# Seasonal Water Yield anywhere, without files: the inputs from Earth Engine through monitoreo, the curve numbers of
+# TR-55 and the monthly Kc of FAO-56 for the classes of ESA WorldCover, and the rain events of ERA5-Land. The step Study
+# area and period of the app sets the area (whole watersheds: the routing needs the whole basin), the CRS and the
+# pixel. Check the results against gauged flows before using them.
+model: seasonal_water_yield
+name: swy
+area: files/study_area.gpkg           # made by the step Study area and period
+crs: EPSG:3857                        # replaced by the CRS that the step suggests for the area
+resolution: 250
+period: ['1991-01-01', '2020-12-31']
+inputs:
+  # monthly: ecoser downloads the mean total of each calendar month (TerraClimate, Abatzoglou et al. 2018)
+  precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                  interannual: mean, unit: mm}
+  eto: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+        interannual: mean, unit: mm}
+  lulc: {image: ESA/WorldCover/v200, band: Map, categorical: true}   # 2021, 10 m (Zanaga et al. 2022)
+  dem: {image: COPERNICUS/DEM/GLO30_2024_1, band: DEM, unit: m}
+  # hydrologic soil groups of HiHydroSoil v2.0 (Simons et al. 2020, FutureWater Report 213), 250 m: 1-4 (A-D) and the
+  # dual groups 14, 24, 34, which ecoser takes as D (undrained, NEH 630 Ch. 7)
+  soil_group: {image: projects/sat-io/open-datasets/HiHydroSoilv2_0/Hydrologic_Soil_Group_250m, band: b1,
+               categorical: true}
+  aoi: {file: files/study_area.gpkg}
+  # for kc: fao56, the monthly Kc from the cover (NDVI of each month, MODIS from 2001) and the height (Lang et al. 2023)
+  ndvi: {collection: MODIS/061/MOD13Q1, band: NDVI, scale: 0.0001, metric: mean, temporal: annual, interannual: mean,
+         unit: '1', period: ['2001-01-01', '2020-12-31']}
+  canopy_height: {image: users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1, band: b1, unit: m}
+  # the days of each month with 1 mm of rain or more of ERA5-Land (Muñoz-Sabater et al. 2021,
+  # https://doi.org/10.5194/essd-13-4349-2021), 0.1 degree: each day 1 at or above 1 mm, summed, mean of the years
+  rain_days: {collection: ECMWF/ERA5_LAND/DAILY_AGGR, band: total_precipitation_sum, scale: 1000, unit: mm, above: 1,
+              metric: sum, temporal: annual, interannual: mean}
+tables:
+  # CN of TR-55 Table 2-2 (USDA SCS 1986) for each class of WorldCover (worldcover_tr55.csv) and monthly Kc of FAO-56:
+  # each pixel of vegetation from its cover and height, open water 1.05; ndvi_soil and ndvi_veg as in global_awy
+  biophysical: {cn: tr55, kc: fao56, lulc: worldcover, ndvi_soil: p2, ndvi_veg: p98}
+  rain_events: {from: maps}           # the mean over the area of rain_days, month by month
+parameters:
+  threshold_flow_accumulation: 160    # pixels (10 km2 at 250 m): to be set from the streams of the area
+  alpha_m: precipitation              # alpha_m = P(m-1) / P(year): only where rain, not snow, feeds the recharge
+  beta_i: 1                           # the starting values of the user guide of InVEST: calibrate them
+  gamma: 1
+  flow_dir_algorithm: MFD

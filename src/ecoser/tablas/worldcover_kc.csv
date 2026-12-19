@@ -1,0 +1,12 @@
+clc,clc_name,method,crops,note
+10,Tree cover,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+20,Shrubland,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+30,Grassland,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+40,Cropland,cover,,"vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101); the crops of the area are not known, so their cover month by month"
+50,Built-up,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+60,Bare / sparse vegetation,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+70,Snow and ice,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+80,Permanent water bodies,crops,open_water,
+90,Herbaceous wetland,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+95,Mangroves,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)
+100,Moss and lichen,cover,,vegetation of each pixel: Kc from its ground cover and height (FAO-56 Eq. 98-101)

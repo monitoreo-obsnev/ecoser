@@ -1,0 +1,16 @@
+biome,biome_name,woody,herbaceous,note
+1,Tropical & Subtropical Moist Broadleaf Forests,tropical_evergreen_forest,humid_tropical_savanna,
+2,Tropical & Subtropical Dry Broadleaf Forests,tropical_deciduous_forest,dry_tropical_savanna,
+3,Tropical & Subtropical Coniferous Forests,tropical_evergreen_forest,humid_tropical_savanna,
+4,Temperate Broadleaf & Mixed Forests,cool_temperate_forest,meadow_forest_zone,"cool-temperate forest for both temperate forest biomes (warm_temperate_forest, 121 cm, is not used: RESOLVE does not split them by temperature)"
+5,Temperate Conifer Forests,cool_temperate_forest,meadow_forest_zone,as biome 4
+6,Boreal Forests/Taiga,boreal_forest,meadow_forest_zone,
+7,"Tropical & Subtropical Grasslands, Savannas & Shrublands",dry_tropical_savanna,dry_tropical_savanna,
+8,"Temperate Grasslands, Savannas & Shrublands",temperate_savanna,prairie,
+9,Flooded Grasslands & Savannas,humid_tropical_savanna,humid_tropical_savanna,
+10,Montane Grasslands & Shrublands,cool_temperate_forest,meadow_forest_zone,"montane: its woody classes as cool-temperate forest, its grasslands as meadows"
+11,Tundra,tundra,tundra,
+12,"Mediterranean Forests, Woodlands & Scrub",mediterranean,semi_arid_steppe,Mediterranean D95 171 cm: the mean of Table 4 includes two Eucalyptus marginata profiles of 15 and 18 m; 109 cm without them
+13,Deserts & Xeric Shrublands,semi_desert_shrubland,desert,
+14,Mangroves,tropical_evergreen_forest,humid_tropical_savanna,
+99,Rock and Ice,tundra,tundra,rock and ice as tundra

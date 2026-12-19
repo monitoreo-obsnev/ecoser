@@ -69,11 +69,14 @@ def test_a_table_of_invest_without_sources(tmp_path):
 	assert tables.warnings([{**r, 'source': 'x', 'scope': 'y'} for r in rows]) == []
 
 
+CROSSWALKS = ('clc_52ic.csv', 'clc_kc.csv', 'worldcover_kc.csv', 'worldcover_tr55.csv', 'resolve_sj2002.csv')
+
+
 def test_the_shipped_tables_have_sources():
 	"""Every table of values of ecoser (not the templates, nor the crosswalks of classes, documented in the README of
 	tablas/) has source and scope on every row."""
 	for name in sorted(os.listdir(tables.ROOT)):
-		if name.endswith('.csv') and 'plantilla' not in name and name not in ('clc_52ic.csv', 'clc_kc.csv'):
+		if name.endswith('.csv') and 'plantilla' not in name and name not in CROSSWALKS:
 			rows = tables.read(tables.path_of(name))
 			assert rows and tables.warnings(rows) == [], name
 

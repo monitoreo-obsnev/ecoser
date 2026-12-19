@@ -42,6 +42,18 @@ comandos.
   2023). Son Kc sin estrés hídrico. Sin `u2` y `rhmin` son los de un clima subhúmedo (algo bajos para los veranos
   secos de Andalucía), y sin `rl` no reducen la transpiración de la vegetación esclerófila (Kc altos en el bosque y el
   matorral mediterráneos).
+- **Recetas sin ficheros** (`global_carbon`, `global_awy`, `global_swy`): todas las entradas de Earth Engine
+  y las tablas construidas con mapas del área, cada valor con su fuente (`src/ecoser/defaults.py`, `tablas/`).
+  Carbon: los depósitos de cada clase de WorldCover son la media de los mapas de carbono (Spawn et al. 2020,
+  SoilGrids 2.0), y la hojarasca de los bosques, la del Nivel 1 del IPCC (2006, vol. 4, tabla 2.2) para el clima de
+  cada píxel (TerraClimate; sin madera muerta, que esa tabla no da). Annual Water Yield: el PAWC de SoilGrids 2.0, la
+  profundidad hasta la roca de Shangguan et al. (2017; solo España en MonitorEO, con aviso fuera), la profundidad de
+  raíz D95 de Schenk y Jackson (2002, tabla 4) por clase y bioma de RESOLVE, y el Kc anual de FAO-56 de cada clase
+  (media de los Kc mensuales de cada píxel ponderados por la ET0, con aviso si sale del rango 0,15–1,25: FAO-56, ec. 72). Seasonal
+  Water Yield: los números de curva de la tabla 2-2 de TR-55 por clase de WorldCover y grupo hidrológico de
+  HiHydroSoil v2.0 (los grupos duales, como D), el Kc mensual de FAO-56 y los eventos de lluvia de ERA5-Land (días con
+  1 mm o más de cada mes, con `above` de monitoreo). Los cruces de clases (`worldcover_tr55.csv`,
+  `resolve_sj2002.csv`) dicen qué supone cada elección.
 
 ```bash
 micromamba env create -f environment.yml && micromamba activate ecoser
@@ -112,6 +124,20 @@ ver [App de escritorio](#app-de-escritorio)).
 Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. Toda PR que cambie lo que
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
+
+### 0.6.0 (2026-12-19)
+
+- Recetas sin ficheros: `global_carbon`, `global_awy` (con la profundidad hasta la roca de MonitorEO, solo en España:
+  fuera, la tuya) y `global_swy`, con sus tablas construidas con mapas del área y sus fuentes (ver arriba). La app las
+  ofrece primero al crear un proyecto.
+- Annual Water Yield: `biophysical: {from: maps, ndvi_soil: ..., ndvi_veg: ...}` (profundidad de raíz de Schenk y
+  Jackson 2002 por clase de WorldCover y bioma, Kc anual de FAO-56 ponderado por la ET0) y PAWC de SoilGrids 2.0
+  cuando falta la entrada `pawc`.
+- Seasonal Water Yield: `cn: tr55` con `lulc: worldcover` (TR-55, tabla 2-2), `kc: fao56` para WorldCover, `rain_events:
+  {from: maps}` con la entrada mensual `rain_days`, y los grupos hidrológicos duales (14, 24, 34) como D.
+- Carbon: `carbon_pools: {from: maps, dead: ipcc2006, forest: [10, 95]}`: c_above y c_below de Spawn et al. (2020) y c_soil de SoilGrids 2.0, medias por clase de WorldCover; c_dead, la hojarasca del IPCC (2006).
+- Crop Production: la carpeta de datos de cultivos de InVEST como ajuste de la app.
+- Aviso cuando la profundidad hasta la roca de MonitorEO (península, Baleares y Canarias) no cubre el área.
 
 ### 0.5.0 (2026-12-19)
 
@@ -189,6 +215,17 @@ groves with the monthly Kc measured in Spain) and natural vegetation the Kc of e
 height (FAO-56 chapter 9, Eq. 98–101; inputs `ndvi`, monthly, and `canopy_height`), optionally adjusted to the
 climate (`u2`, `rhmin`) and to stomatal control (`rl`, `tmean`).
 
+Recipes without files (`global_carbon`, `global_awy`, `global_swy`) take every input from
+Earth Engine and build their tables from maps of the area, each value with its source (`src/ecoser/defaults.py`,
+`tablas/`): for Carbon, the mean of the maps of carbon over each class of WorldCover and the Tier 1 litter of IPCC
+(2006, Vol. 4, Table 2.2) in the forests, by the climate of each pixel; for Annual Water Yield, the PAWC of SoilGrids
+2.0, the depth to bedrock of Shangguan et al. (2017; only Spain in MonitorEO, with a warning elsewhere), the root depth
+D95 of Schenk & Jackson (2002, Table 4) by class and biome of RESOLVE, and the annual Kc of FAO-56 of each class (the
+monthly Kc of each pixel weighted by ET0, with a warning outside 0.15–1.25: FAO-56 Eq. 72); for Seasonal Water Yield, the curve numbers
+of TR-55 Table 2-2 by class of WorldCover and hydrologic soil group of HiHydroSoil v2.0 (dual groups as D), the
+monthly Kc of FAO-56 and the rain events of ERA5-Land (the days of each month with 1 mm or more, with `above` of
+monitoreo). The crosswalks of classes (`worldcover_tr55.csv`, `resolve_sj2002.csv`) say what each choice assumes.
+
 **Desktop app.** `ecoser-app` opens ecoser in a window of its own (pywebview and Streamlit, like borreguil-detector):
 projects in `~/ecoser`; first the study area and period of a new project, on a map: polygons or rectangles drawn on
 it, the watersheds of HydroBASINS of the view clicked on the map (each with every basin upstream, if asked), a
@@ -225,6 +262,21 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.6.0 (2026-12-19)*
+
+- Recipes without files: `global_carbon`, `global_awy` (with the depth to bedrock of MonitorEO, only in Spain: elsewhere,
+  yours) and `global_swy`, with their tables built from maps of the area and their sources (see above). The app offers
+  them first when a project is created.
+- Annual Water Yield: `biophysical: {from: maps, ndvi_soil: ..., ndvi_veg: ...}` (root depth of Schenk & Jackson 2002
+  by class of WorldCover and biome, annual Kc of FAO-56 weighted by ET0) and the PAWC of SoilGrids 2.0 when the input
+  `pawc` is not given.
+- Seasonal Water Yield: `cn: tr55` with `lulc: worldcover` (TR-55 Table 2-2), `kc: fao56` for WorldCover,
+  `rain_events: {from: maps}` with the monthly input `rain_days`, and the dual hydrologic soil groups (14, 24, 34) as D.
+- Carbon: `carbon_pools: {from: maps, dead: ipcc2006, forest: [10, 95]}`: c_above and c_below of Spawn et al. (2020) and c_soil of SoilGrids 2.0, means by class of WorldCover; c_dead, the litter of IPCC (2006).
+- Crop Production: the InVEST crop data folder as a setting of the app.
+- A warning when the depth to bedrock of MonitorEO (the Peninsula, the Balearic and the Canary Islands) does not cover
+  the area.
 
 *0.5.0 (2026-12-19)*
 

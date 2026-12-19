@@ -1,0 +1,28 @@
+# Carbon anywhere, without files: the land cover of ESA WorldCover and the pools of each of its classes from maps of
+# carbon over the study area (carbon_pools: {from: maps}). The step Study area and period of the app sets the area,
+# the CRS and the pixel.
+model: carbon
+name: carbon
+area: files/study_area.gpkg           # made by the step Study area and period
+crs: EPSG:3857                        # replaced by the CRS that the step suggests for the area
+resolution: 100
+inputs:
+  lulc_bas: {image: ESA/WorldCover/v200, band: Map, categorical: true}   # 2021, 10 m (Zanaga et al. 2022)
+  # Mg C/ha of 2010 (Spawn et al. 2020, https://doi.org/10.1038/s41597-020-0444-4), 300 m
+  agb_carbon: {image: NASA/ORNL/biomass_carbon_density/v1, band: agb, unit: Mg ha-1}
+  bgb_carbon: {image: NASA/ORNL/biomass_carbon_density/v1, band: bgb, unit: Mg ha-1}
+  # t C/ha of 0-30 cm (SoilGrids 2.0, Poggio et al. 2021, https://doi.org/10.5194/soil-7-217-2021), 250 m
+  soil_carbon: {image: projects/soilgrids-isric/ocs_mean, band: ocs_0-30cm_mean, unit: Mg ha-1}
+  # for the litter of IPCC 2006 (dead: ipcc2006): the climate of each pixel from TerraClimate (Abatzoglou et al. 2018,
+  # https://doi.org/10.1038/sdata.2017.191), the means of the years of the period
+  mean_temperature: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: [tmmx, tmmn], band_reducer: mean, scale: 0.1,
+                     metric: mean, temporal: annual, interannual: mean, unit: degC}
+  annual_precipitation: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pr, metric: sum, temporal: annual,
+                         interannual: mean, unit: mm}
+  annual_pet: {collection: IDAHO_EPSCOR/TERRACLIMATE, band: pet, scale: 0.1, metric: sum, temporal: annual,
+               interannual: mean, unit: mm}
+period: ['1991-01-01', '2020-12-31']
+tables:
+  # the mean of each map over the pixels of each class; c_dead: the litter of IPCC 2006 (Vol. 4, Table 2.2) of the
+  # climate of each pixel in the forests of WorldCover (tree cover, mangroves), 0 elsewhere (no dead wood: no source)
+  carbon_pools: {from: maps, dead: ipcc2006, forest: [10, 95]}

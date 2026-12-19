@@ -46,7 +46,8 @@ def test_annual_water_yield(tmp_path):
 	# what is missing is what recipe.check says
 	assert recipe.check(r) == ["input 'eto' is required by annual_water_yield",
 	                           "input 'depth_to_root_rest_layer' is required by annual_water_yield",
-	                           "input 'pawc' is required by annual_water_yield"]
+	                           "input 'pawc' is required, or the layers of SoilGrids 2.0 for ecoser to compute it: "
+	                           "'wv0033', 'wv1500', 'cfvo'"]
 
 
 def test_carbon_and_the_cli(tmp_path, capsys):

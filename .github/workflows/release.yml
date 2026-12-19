@@ -1,0 +1,40 @@
+# Release: when main has a version (pyproject.toml) without its tag, tag v<version> on main and publish its release,
+# with the notes of that version in the README (**Changes.**). Zenodo archives each release with a DOI, and the app
+# and the installers install it. The version and the notes come in the pull request (see .github/release.py and the
+# check "Version" of the workflow Tests), so nothing is committed to main here.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release the version of main, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(python3 .github/release.py version)
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v is released already: nothing to do."
+            exit 0
+          fi
+          python3 .github/release.py notes "$v" > notes.md
+          gh release create "v$v" --target "$GITHUB_SHA" --title "ecoser $v" --notes-file notes.md
+          echo "Released v$v from $GITHUB_SHA."

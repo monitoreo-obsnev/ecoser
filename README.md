@@ -98,6 +98,10 @@ ver [App de escritorio](#app-de-escritorio)).
 
 ## Cambios
 
+Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. Toda PR que cambie lo que
+reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
+el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
+
 ### 0.1.0 (2026-12-19)
 
 - Primera versión: Carbon, Annual Water Yield, Seasonal Water Yield y Crop Production, con datos que descarga
@@ -169,7 +173,11 @@ it to `monitoreo.services.APPS`), under its
 [terms of use](https://github.com/monitoreo-obsnev/monitoreo/wiki/Concepts#terms-of-use-of-the-shared-account) and
 its quota of research EECUs per user.
 
-**Changes.** 0.1.0 (2026-12-19):
+**Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
+changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
+is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.1.0 (2026-12-19)*
 
 - First version: Carbon, Annual Water Yield, Seasonal Water Yield and Crop Production, with data that `monitoreo`
   (v0.3.119) downloads and local files; example recipes of Annual and Seasonal Water Yield in Andalucía.

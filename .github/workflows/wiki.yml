@@ -1,0 +1,43 @@
+# Wiki: the pages of the wiki live in wiki/ of this repository and change in the same pull request as the code. When
+# main changes them, this workflow copies wiki/ over the master of the wiki (monitoreo-obsnev/ecoser.wiki) and pushes
+# it: nobody pushes the wiki by hand. Pages deleted from wiki/ are deleted from the wiki too. Edits made in the web
+# editor of the wiki are overwritten at the next run: edit wiki/ instead.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  wiki:
+    name: Publish the wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy wiki/ to the master of the wiki and push it
+        env:
+          TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" site
+          rsync -a --delete --exclude .git wiki/ site/
+          cd site
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is up to date: nothing to push."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Wiki from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          git push origin HEAD:master
+          echo "Published the wiki from ${GITHUB_SHA}."

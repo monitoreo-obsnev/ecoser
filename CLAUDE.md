@@ -16,6 +16,9 @@ MonitorEO (see its skill `monitoreo-change`), in short:
 - every value of a parameter table has a source (DOI when there is one), a scope and a unit in UDUNITS; no default
   values without a source;
 - the change in the code, its tests and its help (README in Spanish and English);
+- the wiki lives in `wiki/` (English) and changes in the same pull request; after the merge the workflow Wiki publishes
+  it, so nobody pushes the wiki by hand (`wiki/Inputs-and-parameters.md` is `ecoser.help.wiki_page()`, checked by a
+  test);
 - say that it computes in Google Earth Engine, and with which project, before running anything that does;
 - the product is not named after InVEST (a trademark of Stanford University), and nothing suggests endorsement.
 

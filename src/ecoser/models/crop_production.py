@@ -14,7 +14,7 @@ NAME = 'crop_production'
 MODULE = 'natcap.invest.crop_production_percentile'
 
 INPUTS = {
-	'lulc': {'arg': 'landcover_raster_path', 'kind': 'raster', 'categorical': True},
+	'lulc': {'arg': 'landcover_raster_path', 'kind': 'raster', 'categorical': True, 'land_cover': True},
 	'aggregate_polygons': {'arg': 'aggregate_polygon_path', 'kind': 'vector', 'optional': True},
 }
 # the tables of the crop data: crop -> raster or CSV (see the user's guide of InVEST)

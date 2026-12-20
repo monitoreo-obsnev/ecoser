@@ -208,6 +208,24 @@ def test_projects_without_a_name(data):
 	assert 'model: carbon' in projects.recipe_text(a)
 
 
+def test_examples_run_as_they_are(data):
+	"""An example of each model of EXAMPLES: its recipe has no problems that can be seen without Earth Engine, its area
+	is the watershed of Sierra Nevada, and the water models take it as their watersheds."""
+	for model, short in (('carbon', 'carbon'), ('annual_water_yield', 'awy'), ('seasonal_water_yield', 'swy')):
+		folder = projects.create_example(model)
+		assert folder.name == f'example_{short}_1'
+		r, problems = projects.check(folder)
+		assert problems == [], (model, problems)
+		raw = yaml.safe_load(projects.recipe_text(folder))
+		assert raw['area'] == 'files/study_area.gpkg' and raw['area_source'] == projects.EXAMPLE_SOURCE
+		assert raw['crs'] == 'EPSG:25830' and raw['period'] == ['1991-01-01', '2020-12-31']
+		name = {'annual_water_yield': 'watersheds', 'seasonal_water_yield': 'aoi'}.get(model)
+		if name:
+			assert raw['inputs'][name] == {'file': 'files/study_area.gpkg'}
+	with pytest.raises(ValueError, match='no example'):
+		projects.create_example('crop_production')
+
+
 def test_rename_and_delete(data):
 	folder = _carbon_project('demo')
 	run = folder / 'runs' / '20261220-120000'
@@ -254,6 +272,11 @@ def test_projects_page(data):
 	at.button(key='delete_my_area').click().run()
 	assert not at.exception
 	assert projects.projects() == {}
+	[b for b in at.button if b.label == 'Create a ready-to-run example'][0].click().run()  # of global_awy, the first
+	assert not at.exception
+	assert list(projects.projects()) == ['example_awy_1']
+	assert at.radio(key='page').value == 'Run'
+	at.radio(key='page').set_value('Projects').run()
 	at.checkbox(key='new_pilots').check().run()
 	assert any('andalucia_awy' in o for o in [s for s in at.selectbox if s.label == 'What to model'][0].options)
 

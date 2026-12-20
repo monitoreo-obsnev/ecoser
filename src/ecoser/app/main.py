@@ -88,7 +88,8 @@ def page_projects():
 	         'uses and its runs.')
 	st.subheader('New project')
 	st.caption('Choose what to model: the project gets a name by itself (carbon_1, awy_1...), which you can change '
-	           'below at any time. Next comes its study area and period.')
+	           'below at any time. Next comes its study area and period; or create an example that runs as it is, '
+	           'over a small watershed of Sierra Nevada, to see what the model gives before choosing your own area.')
 	pilots = st.checkbox('Also the pilots of Andalucía', value=False, key='new_pilots',
 	                     help='Sketches of the water models in gauged watersheds of Andalucía: they run only with '
 	                          'local files of yours (the watersheds of the gauges, the soils and the tables).')
@@ -97,11 +98,26 @@ def page_projects():
 		                   help='Anywhere: every input from Earth Engine and the tables built from maps, each value with '
 		                        'its source (Annual water yield: the depth to bedrock of MonitorEO covers only Spain; '
 		                        'elsewhere, give yours). The pilots of Andalucía need local files.')
-		if st.form_submit_button('Create project', type='primary'):
+		c1, c2 = st.columns(2)
+		create = c1.form_submit_button('Create project', type='primary', help='Then choose its study area and period.')
+		example = c2.form_submit_button('Create a ready-to-run example',
+		                                help='The same recipe over a small watershed of Sierra Nevada (Granada, Spain; '
+		                                     'HydroBASINS 2090704140, 127 km²), with its CRS, pixel and period: it '
+		                                     'runs as it is. Not for Crop Production, which needs the crop data of '
+		                                     'InVEST, nor for the pilots of Andalucía.')
+		if create or example:
 			try:
-				folder = projects.create(None, tpl)
-				go(page='Study area and period', project=folder.name)
-			except ValueError as e:
+				if example:
+					model = (yaml.safe_load(projects.templates()[tpl].read_text(encoding='utf-8')) or {}).get('model')
+					if projects.is_pilot(tpl) or model not in projects.EXAMPLES:
+						raise ValueError('the examples are those of the recipes that run anywhere (Carbon, Annual '
+						                 'water yield, Seasonal water yield)')
+					folder = projects.create_example(model)
+					go(page='Run', project=folder.name)
+				else:
+					folder = projects.create(None, tpl)
+					go(page='Study area and period', project=folder.name)
+			except (ValueError, OSError) as e:
 				st.error(str(e))
 	with st.form('import'):
 		st.subheader('Or import the parameters of InVEST Workbench')

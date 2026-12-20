@@ -175,5 +175,14 @@ def test_the_run_refuses_codes_without_a_row(tmp_path):
 	table.write_text('lucode,c_above,c_below,c_soil,c_dead\n1,1,1,1,0\n2,1,1,1,0\n', encoding='utf-8')
 	with pytest.raises(ValueError, match='codes 3 without a row lucode'):
 		run.check_codes(MODELS['carbon'], {'lulc_bas': tif}, {'carbon_pools': str(table)})
+	# the other categorical rasters (the biome of RESOLVE, the hydrologic soil group) are not land covers
+	bio = tmp_path / 'bio.csv'
+	bio.write_text('lucode,root_depth,Kc,LULC_veg\n1,1000,1,1\n2,1000,1,1\n3,1000,1,1\n', encoding='utf-8')
+	biome = str(tmp_path / 'biome.tif')
+	ds = gdal.GetDriverByName('GTiff').Create(biome, 2, 2, 1, gdal.GDT_Int16)
+	ds.GetRasterBand(1).WriteArray(np.array([[12, 12], [12, 12]], dtype='int16'))
+	ds = None
+	run.check_codes(MODELS['annual_water_yield'], {'lulc': tif, 'biome': biome}, {'biophysical': str(bio)})
+	run.check_codes(MODELS['seasonal_water_yield'], {'lulc': tif, 'soil_group': biome}, {'biophysical': str(bio)})
 	table.write_text('lucode,c_above,c_below,c_soil,c_dead\n1,1,1,1,0\n2,1,1,1,0\n3,1,1,1,0\n', encoding='utf-8')
 	run.check_codes(MODELS['carbon'], {'lulc_bas': tif}, {'carbon_pools': str(table)})

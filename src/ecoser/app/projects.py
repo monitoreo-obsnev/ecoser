@@ -131,6 +131,34 @@ def create(name, template):
 	return folder
 
 
+# Examples that run as they are: a recipe without files (global_*) over a small watershed of Sierra Nevada (Granada,
+# Spain), the headwater basin 2090704140 of HydroBASINS level 9 (127 km²; Lehner & Grill 2013,
+# https://doi.org/10.1002/hyp.9740, under the terms of use of HydroSHEDS, https://www.hydrosheds.org/terms-of-use),
+# as monitoreo downloads it (areas.save_region), kept in examples/ so that making an example needs no Earth Engine.
+EXAMPLES = {'carbon': 'global_carbon', 'annual_water_yield': 'global_awy', 'seasonal_water_yield': 'global_swy'}
+EXAMPLE_AREA = Path(__file__).resolve().parent.parent / 'examples' / 'sierra_nevada_hybas_2090704140.geojson'
+EXAMPLE_SOURCE = {'basin_id': [2090704140], 'upstream': True}
+
+
+def create_example(model):
+	"""A project of MODEL (one of EXAMPLES) that runs as it is: the recipe without files of the model, its study area the
+	watershed of EXAMPLE_AREA, with the CRS and pixel that the step Study area and period suggests, and the period of
+	the recipe. Named example_<model>_1, example_<model>_2... Returns its folder."""
+	from . import study
+	if model not in EXAMPLES:
+		raise ValueError(f"no example of {model!r} (one of {', '.join(EXAMPLES)})")
+	folder = create(free_name('example_' + SHORT[model]), EXAMPLES[model])
+	try:
+		study._write_area(str(EXAMPLE_AREA), study.area_path(folder))
+		made = study.summary(study.area_path(folder))
+		crs, res = study.grid_for(made, yaml.safe_load(recipe_text(folder)) or {})
+		study.apply_area(folder, EXAMPLE_SOURCE, crs, res, as_input=study.area_as_input(model, EXAMPLE_SOURCE))
+	except Exception:
+		shutil.rmtree(folder, ignore_errors=True)
+		raise
+	return folder
+
+
 def create_from_invest(name, data, filename):
 	"""A new project from a parameter set of InVEST Workbench (DATA: its bytes, FILENAME: its name), see
 	invest_params, called NAME or, when NAME is empty, by its model and a number. Returns (folder, notes)."""

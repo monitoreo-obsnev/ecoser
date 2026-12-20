@@ -77,7 +77,8 @@ La app (en inglés) abre ecoser en su propia ventana (pywebview con Streamlit, c
 [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector)), sin línea de comandos:
 
 - **Proyectos**: una receta, sus ficheros y sus ejecuciones, en `~/ecoser/projects/` (`ECOSER_DATA_DIR`). Se crean
-  eligiendo qué modelar, con un nombre automático que se puede cambiar, y se pueden renombrar y borrar.
+  eligiendo qué modelar, con un nombre automático que se puede cambiar, y se pueden renombrar y borrar. Para Carbon,
+  Annual Water Yield y Seasonal Water Yield hay un ejemplo listo para ejecutar sobre una cuenca de Sierra Nevada.
 - **Área y periodo de estudio**, el primer paso de un proyecto nuevo: el área, en un mapa (OpenStreetMap o imagen de
   Esri), son polígonos o rectángulos dibujados en él, las cuencas de [HydroBASINS](https://doi.org/10.1002/hyp.9740)
   de la vista que se pulsen (con toda la cuenca aguas arriba, si se quiere), un área protegida de WDPA, una unidad
@@ -132,6 +133,14 @@ el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que l
   puede cambiar después. En *Your projects*, cada proyecto se abre, se renombra o se borra (con confirmación; no
   mientras se ejecuta). Los pilotos de Andalucía, que necesitan ficheros locales, solo aparecen si se piden. La
   importación de los parámetros de InVEST Workbench tampoco pide nombre.
+- App: ejemplos listos para ejecutar de Carbon, Annual Water Yield y Seasonal Water Yield: la receta sin ficheros del
+  modelo sobre una cuenca pequeña de Sierra Nevada (Granada; HydroBASINS 2090704140, nivel 9, 127 km²,
+  [Lehner y Grill 2013](https://doi.org/10.1002/hyp.9740)), con su CRS, píxel y periodo, que la app trae en
+  `src/ecoser/examples/` (crearlos no usa Earth Engine; ejecutarlos, sí). Crop Production no tiene ejemplo: necesita
+  los datos de cultivos de InVEST.
+- Corregido: `global_awy` y `global_swy` no se ejecutaban, porque la comprobación de los códigos tomaba el bioma de
+  RESOLVE y el grupo hidrológico del suelo por usos del suelo sin fila `lucode`. Solo se comprueban las entradas de
+  uso del suelo (`land_cover` en los modelos).
 
 ### 0.6.0 (2026-12-19)
 
@@ -282,6 +291,14 @@ is merged, the workflow Release tags `v<version>` and publishes the release, whi
   can be renamed later. In *Your projects*, each project is opened, renamed or deleted (with a confirmation; not while
   it runs). The pilots of Andalucía, which need local files, are offered only when asked for. The import of the
   parameters of InVEST Workbench does not ask for a name either.
+- App: ready-to-run examples of Carbon, Annual Water Yield and Seasonal Water Yield: the recipe without files of the
+  model over a small watershed of Sierra Nevada (Granada; HydroBASINS 2090704140, level 9, 127 km²,
+  [Lehner & Grill 2013](https://doi.org/10.1002/hyp.9740)), with its CRS, pixel and period, which the app ships in
+  `src/ecoser/examples/` (making them needs no Earth Engine; running them does). Crop Production has no example: it
+  needs the crop data of InVEST.
+- Fixed: `global_awy` and `global_swy` did not run, because the check of the codes took the biome of RESOLVE and the
+  hydrologic soil group for land covers without a row `lucode`. Only the land cover inputs (`land_cover` in the models)
+  are checked.
 
 *0.6.0 (2026-12-19)*
 

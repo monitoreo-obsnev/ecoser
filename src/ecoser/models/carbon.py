@@ -23,8 +23,8 @@ NAME = 'carbon'
 MODULE = 'natcap.invest.carbon'
 
 INPUTS = {
-	'lulc_bas': {'arg': 'lulc_bas_path', 'kind': 'raster', 'categorical': True},
-	'lulc_alt': {'arg': 'lulc_alt_path', 'kind': 'raster', 'categorical': True, 'optional': True},
+	'lulc_bas': {'arg': 'lulc_bas_path', 'kind': 'raster', 'categorical': True, 'land_cover': True},
+	'lulc_alt': {'arg': 'lulc_alt_path', 'kind': 'raster', 'categorical': True, 'land_cover': True, 'optional': True},
 	# for carbon_pools: {from: maps}: maps of carbon (Mg C/ha) whose mean over each class gives its pools
 	'agb_carbon': {'kind': 'raster', 'unit': 'Mg ha-1', 'optional': True},
 	'bgb_carbon': {'kind': 'raster', 'unit': 'Mg ha-1', 'optional': True},

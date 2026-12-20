@@ -31,7 +31,7 @@ ecoser-app = "ecoser.app.launcher:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ecoser = ["tablas/*", "recipes/*.yaml", "app/assets/*"]
+ecoser = ["tablas/*", "recipes/*.yaml", "examples/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

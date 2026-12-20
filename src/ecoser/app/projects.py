@@ -141,18 +141,64 @@ EXAMPLE_SOURCE = {'basin_id': [2090704140], 'upstream': True}
 
 
 def create_example(model):
-	"""A project of MODEL (one of EXAMPLES) that runs as it is: the recipe without files of the model, its study area the
+	"""A project of MODEL (one of EXAMPLES, or crop_production: _crop_example) that runs as it is: the recipe without files of the model, its study area the
 	watershed of EXAMPLE_AREA, with the CRS and pixel that the step Study area and period suggests, and the period of
 	the recipe. Named example_<model>_1, example_<model>_2... Returns its folder."""
 	from . import study
+	if model == 'crop_production':
+		return _crop_example()
 	if model not in EXAMPLES:
-		raise ValueError(f"no example of {model!r} (one of {', '.join(EXAMPLES)})")
+		raise ValueError(f"no example of {model!r} (one of {', '.join(EXAMPLES)}, crop_production)")
 	folder = create(free_name('example_' + SHORT[model]), EXAMPLES[model])
 	try:
 		study._write_area(str(EXAMPLE_AREA), study.area_path(folder))
 		made = study.summary(study.area_path(folder))
 		crs, res = study.grid_for(made, yaml.safe_load(recipe_text(folder)) or {})
 		study.apply_area(folder, EXAMPLE_SOURCE, crs, res, as_input=study.area_as_input(model, EXAMPLE_SOURCE))
+	except Exception:
+		shutil.rmtree(folder, ignore_errors=True)
+		raise
+	return folder
+
+
+# the sample of Crop Production of InVEST (in its crop data, sample_user_data): a land cover of 30 m in Oregon, USA
+# (NAD83 / UTM 10N) whose codes the table landcover_to_crop gives to barley, wheat and soybean, and three polygons
+CROP_SAMPLE = ('landcover.tif', 'landcover_to_crop_table.csv', 'aggregate_shape.shp', 'aggregate_shape.shx',
+               'aggregate_shape.dbf', 'aggregate_shape.prj')
+
+
+def _crop_example():
+	"""A project of Crop Production that runs as it is, without Earth Engine: the sample of InVEST (CROP_SAMPLE),
+	copied to its files/, with the crop data of InVEST (cropdata, which must be downloaded first) as its tables."""
+	from .. import invest_params
+	from ..models import MODELS
+	from . import cropdata
+	sample, data = cropdata.sample_data(), cropdata.model_data()
+	if sample is None or data is None:
+		raise ValueError('download the crop data of InVEST first (page Recipe of a project of Crop Production, or the '
+		                 'button of the page Projects)')
+	folder = projects_dir() / free_name('example_crop')
+	(folder / 'files').mkdir(parents=True)
+	(folder / 'runs').mkdir()
+	try:
+		for f in CROP_SAMPLE:
+			shutil.copy2(sample / f, folder / 'files' / f)
+		files = folder / 'files'
+		args = {'landcover_raster_path': str(files / 'landcover.tif'),
+		        'landcover_to_crop_table_path': str(files / 'landcover_to_crop_table.csv'),
+		        'aggregate_polygon_path': str(files / 'aggregate_shape.shp')}
+		r, notes = invest_params.to_recipe('crop_production', args, folder.name)
+		rel = lambda p: Path(p).relative_to(folder).as_posix()  # noqa: E731
+		r['area'] = rel(r['area'])
+		r['inputs'] = {k: {'file': rel(v['file'])} for k, v in r['inputs'].items()}
+		r['tables'] = {'landcover_to_crop': rel(r['tables']['landcover_to_crop']),
+		               **MODELS['crop_production'].crop_data_tables(str(data))}
+		notes = ['the sample of Crop Production of InVEST (Oregon, USA): its land cover, its table landcover_to_crop '
+		         '(barley, wheat, soybean) and its polygons; the yields and nutrients, the crop data of InVEST',
+		         *[n for n in notes if not n.startswith('study area')]]
+		text = invest_params.recipe_text(r, notes, 'x').split('\n', 1)[1]  # its notes, without the line of the import
+		(folder / 'recipe.yaml').write_text('# An example of ecoser that runs as it is, without Earth Engine\n' + text,
+		                                    encoding='utf-8')
 	except Exception:
 		shutil.rmtree(folder, ignore_errors=True)
 		raise

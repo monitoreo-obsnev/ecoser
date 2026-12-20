@@ -67,7 +67,7 @@ def check_codes(m, paths, tabs):
 	that column: InVEST would fail late, or leave those pixels without a value."""
 	lulcs = [paths[k] for k, s in m.INPUTS.items() if s.get('land_cover') and paths.get(k) and _is_raster(paths[k])]
 	for name, spec in m.TABLES.items():
-		if 'lucode' not in spec.get('columns', []) or spec.get('passthrough') or name not in tabs:
+		if 'lucode' not in spec.get('columns', []) or spec.get('passthrough') or spec.get('partial') or name not in tabs:
 			continue
 		rows = tables.read(tabs[name])
 		for lulc in lulcs:

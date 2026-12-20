@@ -136,8 +136,14 @@ el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que l
 - App: ejemplos listos para ejecutar de Carbon, Annual Water Yield y Seasonal Water Yield: la receta sin ficheros del
   modelo sobre una cuenca pequeña de Sierra Nevada (Granada; HydroBASINS 2090704140, nivel 9, 127 km²,
   [Lehner y Grill 2013](https://doi.org/10.1002/hyp.9740)), con su CRS, píxel y periodo, que la app trae en
-  `src/ecoser/examples/` (crearlos no usa Earth Engine; ejecutarlos, sí). Crop Production no tiene ejemplo: necesita
-  los datos de cultivos de InVEST.
+  `src/ecoser/examples/` (crearlos no usa Earth Engine; ejecutarlos, sí).
+- App: los datos de cultivos de InVEST (rendimientos observados de [Monfreda et al. 2008](https://doi.org/10.1029/2007GB002947)
+  y por percentil y clima de [Mueller et al. 2012](https://doi.org/10.1038/nature11420), unos 60 MB) se descargan con
+  un botón desde las *releases* de InVEST a `~/ecoser/crop_data` y quedan como ajuste de la app. Con ellos, un ejemplo
+  de Crop Production sin Earth Engine: la muestra de InVEST (usos del suelo de 30 m en Oregón, EE. UU.; cebada, trigo
+  y soja).
+- Crop Production: los códigos del uso del suelo que no están en `landcover_to_crop` no son cultivos (InVEST solo
+  avisa), así que no se exige una fila para cada código.
 - Corregido: `global_awy` y `global_swy` no se ejecutaban, porque la comprobación de los códigos tomaba el bioma de
   RESOLVE y el grupo hidrológico del suelo por usos del suelo sin fila `lucode`. Solo se comprueban las entradas de
   uso del suelo (`land_cover` en los modelos).
@@ -294,8 +300,14 @@ is merged, the workflow Release tags `v<version>` and publishes the release, whi
 - App: ready-to-run examples of Carbon, Annual Water Yield and Seasonal Water Yield: the recipe without files of the
   model over a small watershed of Sierra Nevada (Granada; HydroBASINS 2090704140, level 9, 127 km²,
   [Lehner & Grill 2013](https://doi.org/10.1002/hyp.9740)), with its CRS, pixel and period, which the app ships in
-  `src/ecoser/examples/` (making them needs no Earth Engine; running them does). Crop Production has no example: it
-  needs the crop data of InVEST.
+  `src/ecoser/examples/` (making them needs no Earth Engine; running them does).
+- App: the crop data of InVEST (observed yields of [Monfreda et al. 2008](https://doi.org/10.1029/2007GB002947) and
+  percentile yields by climate bin of [Mueller et al. 2012](https://doi.org/10.1038/nature11420), about 60 MB) are
+  downloaded with a button from the releases of InVEST to `~/ecoser/crop_data` and become the setting of the app.
+  With them, an example of Crop Production without Earth Engine: the sample of InVEST (a land cover of 30 m in
+  Oregon, USA; barley, wheat and soybean).
+- Crop Production: the codes of the land cover that `landcover_to_crop` does not list grow no crop (InVEST only warns),
+  so no row is required for each code.
 - Fixed: `global_awy` and `global_swy` did not run, because the check of the codes took the biome of RESOLVE and the
   hydrologic soil group for land covers without a row `lucode`. Only the land cover inputs (`land_cover` in the models)
   are checked.

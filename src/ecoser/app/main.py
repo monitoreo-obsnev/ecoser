@@ -14,7 +14,7 @@ import yaml
 if __package__ in (None, ''):  # Streamlit runs this file as a script: import the package by its name
 	sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from ecoser import __version__, fetch, tables  # noqa: E402
-from ecoser.app import mapdraw, projects, results, sources, study  # noqa: E402
+from ecoser.app import cropdata, mapdraw, projects, results, sources, study  # noqa: E402
 from ecoser.models import MODELS  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
@@ -103,8 +103,8 @@ def page_projects():
 		example = c2.form_submit_button('Create a ready-to-run example',
 		                                help='The same recipe over a small watershed of Sierra Nevada (Granada, Spain; '
 		                                     'HydroBASINS 2090704140, 127 km²), with its CRS, pixel and period: it '
-		                                     'runs as it is. Not for Crop Production, which needs the crop data of '
-		                                     'InVEST, nor for the pilots of Andalucía.')
+		                                     'runs as it is. Not for the pilots of Andalucía (for Crop Production, '
+		                                     'see its example below).')
 		if create or example:
 			try:
 				if example:
@@ -119,6 +119,20 @@ def page_projects():
 					go(page='Study area and period', project=folder.name)
 			except (ValueError, OSError) as e:
 				st.error(str(e))
+	with st.expander('Crop Production: the example of InVEST, without Earth Engine'):
+		st.caption('The sample of Crop Production of InVEST (a land cover of 30 m in Oregon, USA, with barley, wheat and '
+		           'soybean) with the crop data of InVEST: the observed yields of Monfreda et al. (2008, '
+		           'https://doi.org/10.1029/2007GB002947) and the percentile yields by climate bin of Mueller et al. '
+		           f'(2012, https://doi.org/10.1038/nature11420), which the app downloads once (about '
+		           f'{cropdata.SIZE_MB} MB) from the releases of InVEST.')
+		if st.button('Create the example of Crop Production', key='crop_example'):
+			try:
+				if cropdata.model_data() is None:
+					_download_crop_data()
+				folder = projects.create_example('crop_production')
+				go(page='Run', project=folder.name)
+			except (ValueError, OSError) as e:
+				st.error(f'Could not make it: {e}')
 	with st.form('import'):
 		st.subheader('Or import the parameters of InVEST Workbench')
 		st.caption('A parameter set saved by InVEST Workbench (File > Save as > Parameters only, .invest.json) of '
@@ -775,6 +789,22 @@ def _crop_data_setting(m):
 			st.caption(f"Found in it: {', '.join(Path(p).name for p in found.values())}.")
 		else:
 			st.warning(f"No table of the crop data of InVEST in it ({', '.join(m.CROP_DATA.values())}).")
+	if not (folder.strip() and m.crop_data_tables(folder.strip())):
+		if st.button(f'Download the crop data of InVEST (about {cropdata.SIZE_MB} MB)', key='crop_download'):
+			try:
+				_download_crop_data()
+				st.rerun()
+			except (ValueError, OSError) as e:
+				st.error(f'Could not download them: {e}')
+
+
+def _download_crop_data():
+	"""Download the crop data of InVEST (cropdata.download) with a progress bar; they become the setting crop_data."""
+	bar = st.progress(0.0, text='Downloading the crop data of InVEST...')
+	cropdata.download(progress=lambda done, total: bar.progress(min(done / total, 1.0) if total else 0.0,
+	                                                            text=f'Downloading the crop data of InVEST: '
+	                                                                 f'{done / 1e6:.0f} MB'))
+	bar.empty()
 
 
 def _inputs_table(r):

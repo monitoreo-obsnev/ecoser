@@ -157,19 +157,3 @@ def write(folder, r):
 	if path.exists() and not (bak.exists() and path.read_text(encoding='utf-8').startswith(FORM_HEADER)):
 		shutil.copyfile(path, bak)  # a text by hand (or the example recipe): keep its comments
 	os.replace(tmp, path)
-
-
-# What each parameter of the models is (the wiki page Parameters gives the sources and how to set them)
-PARAMETER_HELP = {
-	'seasonality_constant': 'Z of the Budyko curve of Fu (w = Z AWC / P + 1.25, at most 5): the seasonality and '
-	                        'intensity of the rain; about 0.2 times the rain events per year (Donohue et al. 2012). '
-	                        'The main calibration parameter of Annual Water Yield.',
-	'threshold_flow_accumulation': 'Pixels that must drain into a pixel for it to be a stream. Set it so that the '
-	                               'streams of the model match the mapped ones.',
-	'alpha_m': 'Share of the annual recharge from upslope that is available in each month, for evapotranspiration '
-	           'downslope: 1/12 (even) or precipitation (P of the previous month over P of the year; not where snow '
-	           'delays the recharge).',
-	'beta_i': 'Share of the water that arrives from upslope available for evapotranspiration downslope (0 to 1).',
-	'gamma': 'Share of the recharge of a pixel available to the pixels downslope (0 to 1).',
-	'flow_dir_algorithm': 'How water is routed on the DEM: D8 (to one neighbour) or MFD (to several, by slope).',
-}

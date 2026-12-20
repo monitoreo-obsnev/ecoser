@@ -470,3 +470,31 @@ def test_crop_data_zip_outside_its_folder(tmp_path):
 		f.writestr('../evil.txt', 'x')
 	with zipfile.ZipFile(z) as f, pytest.raises(ValueError, match='outside'):
 		cropdata._extract(f, tmp_path / 'out')
+
+
+def test_units_of_the_outputs(tmp_path):
+	"""The unit of each output comes from the MODEL_SPEC of InVEST (UDUNITS), with the results suffix; output/ and
+	output/per_pixel/ of Annual Water Yield are outputs too."""
+	pytest.importorskip('natcap.invest')
+	ws = tmp_path / 'workspace'
+	for f in ('output/per_pixel/wyield_awy.tif', 'output/per_pixel/fractp_awy.tif', 'intermediate/veg_awy.tif',
+	          'output/watershed_results_wyield_awy.csv', 'inputs/lulc.tif', 'taskgraph_cache/x.tif'):
+		(ws / f).parent.mkdir(parents=True, exist_ok=True)
+		(ws / f).write_bytes(b'')
+	out = results.outputs(ws)
+	assert [p.relative_to(ws).as_posix() for p in out['rasters']] == [
+		'output/per_pixel/fractp_awy.tif', 'output/per_pixel/wyield_awy.tif', 'intermediate/veg_awy.tif']
+	spec = results.output_spec('annual_water_yield', ws, ws / 'output/per_pixel/wyield_awy.tif', 'awy')
+	assert spec['units'] == 'mm' and 'water yield' in spec['about']
+	assert results.output_spec('annual_water_yield', ws, ws / 'output/per_pixel/fractp_awy.tif', 'awy')['units'] == '1'
+	assert results.output_spec('annual_water_yield', ws, ws / 'intermediate/veg_awy.tif', 'awy')['units'] is None
+	table = results.output_spec('annual_water_yield', ws, ws / 'output/watershed_results_wyield_awy.csv', 'awy')
+	assert table['fields']['wyield_mn'] == 'mm' and 'ws_id' not in table['fields']
+	swy = results.output_spec('seasonal_water_yield', ws, ws / 'L_avail_swy.tif', 'swy')
+	assert swy['units'] == 'mm year-1' and 'available' in swy['about']  # not L.tif with a suffix _avail_swy
+	assert results.output_spec('carbon', ws, ws / 'c_storage_bas_c.tif', 'c')['units'] == 't ha-1'
+	assert results.output_spec('crop_production', ws, ws / 'wheat_observed_production_x.tif', 'x')['units'] == 't ha-1'
+	sm = {'sum': 10.0, 'pixel_area_m2': 900.0}
+	assert results.total(sm, 't ha-1') == pytest.approx((0.9, 't'))
+	assert results.total(sm, 'mm year-1') == pytest.approx((9.0, 'm3 year-1'))
+	assert results.total(sm, '1') is None and results.total({'sum': 1.0, 'pixel_area_m2': None}, 'mm') is None

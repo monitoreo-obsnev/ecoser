@@ -874,6 +874,14 @@ def _live(run):
 	st.code(projects.log_tail(run) or '(no messages yet)', language=None)
 
 
+def _with_units(rows, spec):
+	"""The rows (dictionaries) of a vector or a table with the unit of each column that InVEST describes in its name,
+	e.g. precip_mn (mm)."""
+	fields = (spec or {}).get('fields') or {}
+	low = {k.lower(): u for k, u in fields.items()}
+	return [{(f'{k} ({low[k.lower()]})' if k.lower() in low else k): v for k, v in r.items()} for r in rows]
+
+
 def page_results(folder):
 	st.title(f'Results of {folder.name}')
 	runs = projects.runs(folder)
@@ -882,6 +890,11 @@ def page_results(folder):
 		return
 	run = st.selectbox('Run', runs, format_func=lambda p: f'{p.name} ({projects.status(p).get("state")})')
 	s = projects.status(run)
+	try:  # the model and the results suffix of InVEST (the name of the recipe) of the run, for the units of its outputs
+		ran = yaml.safe_load((run / 'recipe.yaml').read_text(encoding='utf-8')) or {}
+	except (OSError, yaml.YAMLError):
+		ran = {}
+	model, suffix = ran.get('model'), str(ran.get('name') or '')
 	info = run / 'workspace' / 'ecoser_run.json'
 	if info.exists():
 		v = json.loads(info.read_text(encoding='utf-8'))
@@ -898,17 +911,27 @@ def page_results(folder):
 		else:
 			p = st.selectbox('Raster', out['rasters'], format_func=lambda x: x.relative_to(run / 'workspace').as_posix())
 			try:
+				spec = results.output_spec(model, run / 'workspace', p, suffix) or {}
+				units = spec.get('units')
+				unit = f' {units}' if units and units != '1' else ''
 				img, (lo, hi) = results.preview(p)
 				c1, c2 = st.columns([3, 1])
+				if spec.get('about'):
+					c1.caption(f"{spec['about']} Unit: {units or 'none (classes or codes)'}.")
 				c1.image(img, width='stretch')
-				c1.image(results.colourbar(), caption=f'{lo:.4g} (2nd percentile) to {hi:.4g} (98th percentile)',
-				         width=300)
+				c1.image(results.colourbar(), caption=f'{lo:.4g}{unit} (2nd percentile) to {hi:.4g}{unit} (98th '
+				                                      'percentile)', width=300)
 				sm = results.summary(p)
-				c2.dataframe([{'statistic': k, 'value': f'{v:.6g}' if isinstance(v, float) else str(v)}
-				              for k, v in sm.items()], hide_index=True)
-				c2.caption('Values as InVEST wrote them; their unit is that of the output (see the wiki page Models). '
-				           'Pixel-level values of these models are not validated: interpret aggregates by watershed '
-				           'or polygon.')
+				rows = [{'statistic': 'unit', 'value': units or ('none' if spec else 'unknown')}]
+				rows += [{'statistic': k, 'value': f'{v:.6g}' if isinstance(v, float) else str(v)}
+				         for k, v in sm.items()]
+				tot = results.total(sm, units)
+				if tot:
+					rows.append({'statistic': f'total ({tot[1]})', 'value': f'{tot[0]:.6g}'})
+				c2.dataframe(rows, hide_index=True)
+				c2.caption('Values as InVEST wrote them, with the unit of its description of the output; sum: of the '
+				           'pixel values; total: over the area of the pixels. Pixel-level values of these models are not '
+				           'validated: interpret aggregates by watershed or polygon.')
 			except Exception as e:  # noqa: BLE001
 				st.error(f'{type(e).__name__}: {e}')
 	with tab_v:
@@ -918,7 +941,8 @@ def page_results(folder):
 			st.markdown(f"**{p.relative_to(run / 'workspace').as_posix()}**")
 			try:
 				cols, rows = results.vector_table(p)
-				st.dataframe(rows, hide_index=True, width='stretch')
+				st.dataframe(_with_units(rows, results.output_spec(model, run / 'workspace', p, suffix)),
+				             hide_index=True, width='stretch')
 			except Exception as e:  # noqa: BLE001
 				st.error(f'{type(e).__name__}: {e}')
 	with tab_t:
@@ -927,7 +951,8 @@ def page_results(folder):
 		for p in out['tables']:
 			st.markdown(f"**{p.relative_to(run / 'workspace').as_posix()}**")
 			try:
-				st.dataframe(tables.read(p), hide_index=True, width='stretch')
+				st.dataframe(_with_units(tables.read(p), results.output_spec(model, run / 'workspace', p, suffix)),
+				             hide_index=True, width='stretch')
 			except Exception as e:  # noqa: BLE001
 				st.error(f'{type(e).__name__}: {e}')
 	with tab_f:

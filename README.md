@@ -127,6 +127,13 @@ Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. 
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
 
+### 0.7.1 (2026-12-20)
+
+- Resultados: cada raster lleva la unidad y la descripción que InVEST da a esa salida (su `MODEL_SPEC`, en UDUNITS:
+  `mm`, `mm year-1`, `t ha-1`...) en la leyenda y en el resumen, con el total sobre el área (t, m3) cuando la unidad es
+  por hectárea o una lámina de agua; las columnas de vectores y tablas, con su unidad. Ahora también se ven las
+  salidas de `output/` y `output/per_pixel/` (Annual Water Yield), que no aparecían.
+
 ### 0.7.0 (2026-12-20)
 
 - App: un proyecto nuevo se crea eligiendo solo qué modelar; su nombre se pone solo (`carbon_1`, `awy_1`...) y se
@@ -290,6 +297,13 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.7.1 (2026-12-20)*
+
+- Results: each raster has the unit and description that InVEST gives that output (its `MODEL_SPEC`, in UDUNITS: `mm`,
+  `mm year-1`, `t ha-1`...) in the legend and the summary, with the total over the area (t, m3) when the unit is per
+  hectare or a depth of water; the columns of vectors and tables, with their unit. The outputs of `output/` and
+  `output/per_pixel/` (Annual Water Yield), which did not appear, are shown now.
 
 *0.7.0 (2026-12-20)*
 

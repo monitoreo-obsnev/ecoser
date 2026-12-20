@@ -62,11 +62,12 @@ def invest_tables(r, folder, built=None, log=None):
 
 
 def check_codes(m, paths, tabs):
-	"""Raise ValueError if a code of a land cover of PATHS (the categorical rasters of the model M) has no row lucode in
-	a table TABS of M with that column: InVEST would fail late, or leave those pixels without a value."""
-	lulcs = [paths[k] for k, s in m.INPUTS.items() if s.get('categorical') and paths.get(k) and _is_raster(paths[k])]
+	"""Raise ValueError if a code of a land cover of PATHS (the inputs of the model M with land_cover, not its other
+	categorical rasters, such as the biome or the hydrologic soil group) has no row lucode in a table TABS of M with
+	that column: InVEST would fail late, or leave those pixels without a value."""
+	lulcs = [paths[k] for k, s in m.INPUTS.items() if s.get('land_cover') and paths.get(k) and _is_raster(paths[k])]
 	for name, spec in m.TABLES.items():
-		if 'lucode' not in spec.get('columns', []) or spec.get('passthrough') or name not in tabs:
+		if 'lucode' not in spec.get('columns', []) or spec.get('passthrough') or spec.get('partial') or name not in tabs:
 			continue
 		rows = tables.read(tabs[name])
 		for lulc in lulcs:

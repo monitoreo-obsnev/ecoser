@@ -83,7 +83,7 @@ def problems(r):
 		p = tables.path_of(t)
 		rows = tables.read(p)
 		out += [f'{name}: {x}' for x in tables.check(rows, spec['columns'], strict=tables.is_ecoser(p))]
-		if 'lucode' in spec['columns'] and not spec.get('passthrough'):
+		if 'lucode' in spec['columns'] and not spec.get('passthrough') and not spec.get('partial'):
 			out += [f'{name}: {x}' for x in _codes(r, MODELS[r['model']], rows)]
 	for name, spec in MODELS[r['model']].INPUTS.items():  # a local monthly input: a table month,path of rasters
 		f = ((r.get('inputs') or {}).get(name) or {}).get('file')
@@ -99,7 +99,7 @@ def _codes(r, m, rows):
 	out = []
 	for k, spec in m.INPUTS.items():
 		f = ((r.get('inputs') or {}).get(k) or {}).get('file')
-		if not (spec.get('categorical') and f and str(f).lower().endswith(('.tif', '.tiff')) and os.path.exists(f)):
+		if not (spec.get('land_cover') and f and str(f).lower().endswith(('.tif', '.tiff')) and os.path.exists(f)):
 			continue
 		try:
 			missing = tables.missing_codes(rows, tables.raster_codes(f))

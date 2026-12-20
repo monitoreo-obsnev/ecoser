@@ -39,7 +39,7 @@ MODULE = 'natcap.invest.annual_water_yield'
 
 # input of the recipe -> arg of InVEST, its kind and unit (UDUNITS)
 INPUTS = {
-	'lulc': {'arg': 'lulc_path', 'kind': 'raster', 'categorical': True},
+	'lulc': {'arg': 'lulc_path', 'kind': 'raster', 'categorical': True, 'land_cover': True},
 	'precipitation': {'arg': 'precipitation_path', 'kind': 'raster', 'unit': 'mm'},  # mean annual total
 	'eto': {'arg': 'eto_path', 'kind': 'raster', 'unit': 'mm'},  # mean annual reference ET
 	'depth_to_root_rest_layer': {'arg': 'depth_to_root_rest_layer_path', 'kind': 'raster', 'unit': 'mm'},

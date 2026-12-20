@@ -62,10 +62,11 @@ def ee_project(s=None):
 	return (s.get('project') or '').strip() or None
 
 
-def templates():
-	"""The example recipes shipped with ecoser: {name: path}."""
+def templates(pilots=True):
+	"""The example recipes shipped with ecoser: {name: path}; without the pilots of Andalucía if not PILOTS."""
 	# first those that run anywhere without files (global_*), then the pilots of Andalucía
-	return {p.stem: p for p in sorted(RECIPES.glob('*.yaml'), key=lambda p: (not p.stem.startswith('global_'), p.stem))}
+	return {p.stem: p for p in sorted(RECIPES.glob('*.yaml'), key=lambda p: (is_pilot(p.stem), p.stem))
+	        if pilots or not is_pilot(p.stem)}
 
 
 def safe_name(name):
@@ -76,40 +77,188 @@ def safe_name(name):
 	return out
 
 
-def create(name, template):
-	"""A new project NAME from the example recipe TEMPLATE (a name of templates()). Returns its folder."""
+# short names of the models, for the automatic names of the projects (carbon_1, awy_2...)
+SHORT = {'carbon': 'carbon', 'annual_water_yield': 'awy', 'seasonal_water_yield': 'swy', 'crop_production': 'crop'}
+
+
+def is_pilot(template):
+	"""Whether the example recipe TEMPLATE is a pilot of Andalucía, which needs local files of the user."""
+	return not str(template).startswith('global_')
+
+
+def template_label(template):
+	"""What the example recipe TEMPLATE models, for the list of the app."""
+	path = templates().get(template)
+	model = (yaml.safe_load(path.read_text(encoding='utf-8')) or {}).get('model', '') if path else ''
+	what = model.replace('_', ' ').capitalize() or template
+	if is_pilot(template):
+		return f'{what}: pilot of Andalucía, needs local files of yours ({template})'
+	return f'{what}: anywhere, every input from Earth Engine ({template})'
+
+
+def free_name(base):
+	"""The first name BASE_1, BASE_2... that no project has."""
+	base = safe_name(base)
+	k = 1
+	while (projects_dir() / f'{base}_{k}').exists():
+		k += 1
+	return f'{base}_{k}'
+
+
+def _new_folder(name, model):
+	"""The folder of a new project: NAME made safe, or an automatic name from MODEL when NAME is empty."""
+	if name is None or not str(name).strip():
+		return projects_dir() / free_name(SHORT.get(model, model or 'project'))
 	folder = projects_dir() / safe_name(name)
 	if folder.exists():
 		raise ValueError(f'a project {folder.name!r} already exists')
+	return folder
+
+
+def create(name, template):
+	"""A new project from the example recipe TEMPLATE (a name of templates()), called NAME, or, when NAME is empty or
+	None, by its model and a number (carbon_1, awy_1...): the name can be changed later (rename). Returns its folder."""
 	src = templates().get(template)
 	if src is None:
 		raise ValueError(f"no example recipe {template!r} (one of {', '.join(templates())})")
+	text = src.read_text(encoding='utf-8')
+	folder = _new_folder(name, (yaml.safe_load(text) or {}).get('model'))
 	(folder / 'files').mkdir(parents=True)
 	(folder / 'runs').mkdir()
-	text = src.read_text(encoding='utf-8')
-	head = (f'# Project {folder.name}, from the example recipe {template} of ecoser. Upload the local files of the\n'
-	        '# recipe in the app (they go to files/) and write their paths as files/<name>.\n')
+	head = (f'# A project from the example recipe {template} of ecoser. Upload the local files of the recipe in the\n'
+	        '# app (they go to files/) and write their paths as files/<name>.\n')
 	(folder / 'recipe.yaml').write_text(head + text, encoding='utf-8')
 	return folder
 
 
-def create_from_invest(name, data, filename):
-	"""A new project NAME from a parameter set of InVEST Workbench (DATA: its bytes, FILENAME: its name), see
-	invest_params. Returns (folder, notes)."""
+# Examples that run as they are: a recipe without files (global_*) over a small watershed of Sierra Nevada (Granada,
+# Spain), the headwater basin 2090704140 of HydroBASINS level 9 (127 km²; Lehner & Grill 2013,
+# https://doi.org/10.1002/hyp.9740, under the terms of use of HydroSHEDS, https://www.hydrosheds.org/terms-of-use),
+# as monitoreo downloads it (areas.save_region), kept in examples/ so that making an example needs no Earth Engine.
+EXAMPLES = {'carbon': 'global_carbon', 'annual_water_yield': 'global_awy', 'seasonal_water_yield': 'global_swy'}
+EXAMPLE_AREA = Path(__file__).resolve().parent.parent / 'examples' / 'sierra_nevada_hybas_2090704140.geojson'
+EXAMPLE_SOURCE = {'basin_id': [2090704140], 'upstream': True}
+
+
+def create_example(model):
+	"""A project of MODEL (one of EXAMPLES, or crop_production: _crop_example) that runs as it is: the recipe without files of the model, its study area the
+	watershed of EXAMPLE_AREA, with the CRS and pixel that the step Study area and period suggests, and the period of
+	the recipe. Named example_<model>_1, example_<model>_2... Returns its folder."""
+	from . import study
+	if model == 'crop_production':
+		return _crop_example()
+	if model not in EXAMPLES:
+		raise ValueError(f"no example of {model!r} (one of {', '.join(EXAMPLES)}, crop_production)")
+	folder = create(free_name('example_' + SHORT[model]), EXAMPLES[model])
+	try:
+		study._write_area(str(EXAMPLE_AREA), study.area_path(folder))
+		made = study.summary(study.area_path(folder))
+		crs, res = study.grid_for(made, yaml.safe_load(recipe_text(folder)) or {})
+		study.apply_area(folder, EXAMPLE_SOURCE, crs, res, as_input=study.area_as_input(model, EXAMPLE_SOURCE))
+	except Exception:
+		shutil.rmtree(folder, ignore_errors=True)
+		raise
+	return folder
+
+
+# the sample of Crop Production of InVEST (in its crop data, sample_user_data): a land cover of 30 m in Oregon, USA
+# (NAD83 / UTM 10N) whose codes the table landcover_to_crop gives to barley, wheat and soybean, and three polygons
+CROP_SAMPLE = ('landcover.tif', 'landcover_to_crop_table.csv', 'aggregate_shape.shp', 'aggregate_shape.shx',
+               'aggregate_shape.dbf', 'aggregate_shape.prj')
+
+
+def _crop_example():
+	"""A project of Crop Production that runs as it is, without Earth Engine: the sample of InVEST (CROP_SAMPLE),
+	copied to its files/, with the crop data of InVEST (cropdata, which must be downloaded first) as its tables."""
 	from .. import invest_params
-	folder = projects_dir() / safe_name(name)
-	if folder.exists():
-		raise ValueError(f'a project {folder.name!r} already exists')
+	from ..models import MODELS
+	from . import cropdata
+	sample, data = cropdata.sample_data(), cropdata.model_data()
+	if sample is None or data is None:
+		raise ValueError('download the crop data of InVEST first (page Recipe of a project of Crop Production, or the '
+		                 'button of the page Projects)')
+	folder = projects_dir() / free_name('example_crop')
+	(folder / 'files').mkdir(parents=True)
+	(folder / 'runs').mkdir()
+	try:
+		for f in CROP_SAMPLE:
+			shutil.copy2(sample / f, folder / 'files' / f)
+		files = folder / 'files'
+		args = {'landcover_raster_path': str(files / 'landcover.tif'),
+		        'landcover_to_crop_table_path': str(files / 'landcover_to_crop_table.csv'),
+		        'aggregate_polygon_path': str(files / 'aggregate_shape.shp')}
+		r, notes = invest_params.to_recipe('crop_production', args, folder.name)
+		rel = lambda p: Path(p).relative_to(folder).as_posix()  # noqa: E731
+		r['area'] = rel(r['area'])
+		r['inputs'] = {k: {'file': rel(v['file'])} for k, v in r['inputs'].items()}
+		r['tables'] = {'landcover_to_crop': rel(r['tables']['landcover_to_crop']),
+		               **MODELS['crop_production'].crop_data_tables(str(data))}
+		notes = ['the sample of Crop Production of InVEST (Oregon, USA): its land cover, its table landcover_to_crop '
+		         '(barley, wheat, soybean) and its polygons; the yields and nutrients, the crop data of InVEST',
+		         *[n for n in notes if not n.startswith('study area')]]
+		text = invest_params.recipe_text(r, notes, 'x').split('\n', 1)[1]  # its notes, without the line of the import
+		(folder / 'recipe.yaml').write_text('# An example of ecoser that runs as it is, without Earth Engine\n' + text,
+		                                    encoding='utf-8')
+	except Exception:
+		shutil.rmtree(folder, ignore_errors=True)
+		raise
+	return folder
+
+
+def create_from_invest(name, data, filename):
+	"""A new project from a parameter set of InVEST Workbench (DATA: its bytes, FILENAME: its name), see
+	invest_params, called NAME or, when NAME is empty, by its model and a number. Returns (folder, notes)."""
+	from .. import invest_params
 	try:
 		text = data.decode('utf-8-sig')
 	except UnicodeDecodeError:
 		raise ValueError('not a parameter set of InVEST (.invest.json): it is not text')
 	model, args = invest_params.read(text=text)
+	folder = _new_folder(name, model)
 	r, notes = invest_params.to_recipe(model, args, folder.name)
 	(folder / 'files').mkdir(parents=True)
 	(folder / 'runs').mkdir()
 	(folder / 'recipe.yaml').write_text(invest_params.recipe_text(r, notes, Path(filename).name), encoding='utf-8')
 	return folder, notes
+
+
+def _running(folder):
+	"""Whether a run of the project FOLDER is in progress."""
+	return any(status(run).get('state') == 'running' for run in runs(folder))
+
+
+def rename(folder, name):
+	"""Give the project FOLDER the name NAME (made safe). The recipes of its runs, which have absolute paths, follow it.
+	Returns the new folder. Raises ValueError if a project has that name, RuntimeError while one of its runs is
+	running."""
+	folder = Path(folder)
+	new = projects_dir() / safe_name(name)
+	if new == folder:
+		return folder
+	if new.exists():
+		raise ValueError(f'a project {new.name!r} already exists')
+	if _running(folder):
+		raise RuntimeError('a run of the project is in progress: cancel it first, or wait for it to end')
+	folder.rename(new)
+	for run in runs(new):
+		f = run / 'recipe.yaml'
+		if f.exists():
+			text = f.read_text(encoding='utf-8')
+			old = str(folder) + os.sep
+			if old in text:
+				f.write_text(text.replace(old, str(new) + os.sep), encoding='utf-8')
+	return new
+
+
+def delete(folder):
+	"""Delete the project FOLDER with its files and runs (they cannot be recovered). Raises RuntimeError while one of
+	its runs is running."""
+	folder = Path(folder)
+	if folder.parent != projects_dir() or not (folder / 'recipe.yaml').exists():
+		raise ValueError(f'{folder} is not a project')
+	if _running(folder):
+		raise RuntimeError('a run of the project is in progress: cancel it first, or wait for it to end')
+	shutil.rmtree(folder)
 
 
 def projects():

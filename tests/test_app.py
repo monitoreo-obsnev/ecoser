@@ -197,6 +197,90 @@ def test_updater_decisions():
 	assert updater.ARCHIVE.format(ref='v0.2.0').endswith('/archive/v0.2.0.zip')
 
 
+def test_projects_without_a_name(data):
+	assert list(projects.templates(pilots=False)) == ['global_awy', 'global_carbon', 'global_swy']
+	assert 'pilot of Andalucía' in projects.template_label('andalucia_awy')
+	assert 'anywhere' in projects.template_label('global_carbon')
+	a = projects.create(None, 'global_carbon')
+	b = projects.create('  ', 'global_carbon')
+	c = projects.create(None, 'global_awy')
+	assert (a.name, b.name, c.name) == ('carbon_1', 'carbon_2', 'awy_1')
+	assert 'model: carbon' in projects.recipe_text(a)
+
+
+def test_examples_run_as_they_are(data):
+	"""An example of each model of EXAMPLES: its recipe has no problems that can be seen without Earth Engine, its area
+	is the watershed of Sierra Nevada, and the water models take it as their watersheds."""
+	for model, short in (('carbon', 'carbon'), ('annual_water_yield', 'awy'), ('seasonal_water_yield', 'swy')):
+		folder = projects.create_example(model)
+		assert folder.name == f'example_{short}_1'
+		r, problems = projects.check(folder)
+		assert problems == [], (model, problems)
+		raw = yaml.safe_load(projects.recipe_text(folder))
+		assert raw['area'] == 'files/study_area.gpkg' and raw['area_source'] == projects.EXAMPLE_SOURCE
+		assert raw['crs'] == 'EPSG:25830' and raw['period'] == ['1991-01-01', '2020-12-31']
+		name = {'annual_water_yield': 'watersheds', 'seasonal_water_yield': 'aoi'}.get(model)
+		if name:
+			assert raw['inputs'][name] == {'file': 'files/study_area.gpkg'}
+	with pytest.raises(ValueError, match='no example'):
+		projects.create_example('pollination')
+
+
+def test_rename_and_delete(data):
+	folder = _carbon_project('demo')
+	run = folder / 'runs' / '20261220-120000'
+	run.mkdir()
+	(run / 'recipe.yaml').write_text(f"area: {folder / 'files' / 'area.gpkg'}\n", encoding='utf-8')
+	(run / 'status.json').write_text('{"state": "done"}', encoding='utf-8')
+	projects.create('other', 'global_carbon')
+	with pytest.raises(ValueError, match='already exists'):
+		projects.rename(folder, 'other')
+	new = projects.rename(folder, 'sierra nevada')
+	assert new.name == 'sierra_nevada' and not folder.exists()
+	assert str(new / 'files' / 'area.gpkg') in (new / 'runs' / run.name / 'recipe.yaml').read_text(encoding='utf-8')
+	assert projects.rename(new, 'sierra_nevada') == new
+	(new / 'runs' / run.name / 'status.json').write_text(json.dumps({'state': 'running', 'pid': os.getpid()}),
+	                                                     encoding='utf-8')
+	with pytest.raises(RuntimeError, match='in progress'):
+		projects.delete(new)
+	with pytest.raises(RuntimeError, match='in progress'):
+		projects.rename(new, 'x')
+	(new / 'runs' / run.name / 'status.json').write_text('{"state": "done"}', encoding='utf-8')
+	projects.delete(new)
+	assert list(projects.projects()) == ['other']
+	with pytest.raises(ValueError, match='not a project'):
+		projects.delete(data)
+
+
+def test_projects_page(data):
+	st_testing = pytest.importorskip('streamlit.testing.v1')
+	at = st_testing.AppTest.from_file(MAIN, default_timeout=120).run()
+	assert not at.exception
+	box = [s for s in at.selectbox if s.label == 'What to model'][0]
+	assert not any('andalucia' in o for o in box.options)  # the pilots, only when asked for
+	box.set_value('global_carbon')
+	[b for b in at.button if b.label == 'Create project'][0].click().run()
+	assert not at.exception
+	assert list(projects.projects()) == ['carbon_1']
+	at.radio(key='page').set_value('Projects').run()
+	at.text_input(key='rename_carbon_1').set_value('my area').run()
+	at.button(key='dorename_carbon_1').click().run()
+	assert not at.exception
+	assert list(projects.projects()) == ['my_area']
+	assert at.button(key='delete_my_area').disabled
+	at.checkbox(key='sure_my_area').check().run()
+	at.button(key='delete_my_area').click().run()
+	assert not at.exception
+	assert projects.projects() == {}
+	[b for b in at.button if b.label == 'Create a ready-to-run example'][0].click().run()  # of global_awy, the first
+	assert not at.exception
+	assert list(projects.projects()) == ['example_awy_1']
+	assert at.radio(key='page').value == 'Run'
+	at.radio(key='page').set_value('Projects').run()
+	at.checkbox(key='new_pilots').check().run()
+	assert any('andalucia_awy' in o for o in [s for s in at.selectbox if s.label == 'What to model'][0].options)
+
+
 def test_launcher_pages():
 	from ecoser.app import launcher
 	assert 'Safari 16.4' in launcher.old_safari_page(8601)
@@ -327,3 +411,62 @@ def test_a_monthly_table_with_a_month_twice_or_of_the_excel_of_spain(tmp_path):
 	t.write_bytes(('Month;Path\n' + ''.join(f'{m};lluvia_{m}_año.tif\n' for m in range(1, 13))).encode('cp1252'))
 	months = month_paths(str(t))
 	assert sorted(months) == list(range(1, 13)) and months[3] == str(tmp_path / 'lluvia_3_año.tif')
+
+
+def _crop_zip(path):
+	"""A zip like the crop data of InVEST: model_data with its four tables, and the sample of Crop Production."""
+	import zipfile
+	d = path.parent / 'zipsrc' / 'CropProduction'
+	(d / 'model_data').mkdir(parents=True)
+	(d / 'sample_user_data').mkdir()
+	for f in ('crop_to_percentile_yield.csv', 'crop_to_climate_bin.csv', 'crop_to_observed_yield.csv'):
+		(d / 'model_data' / f).write_text('crop_name,path\nwheat,x.tif\n', encoding='utf-8')
+	(d / 'model_data' / 'crop_nutrient.csv').write_text('crop_name,percentrefuse\nwheat,0\n', encoding='utf-8')
+	a = np.array([[1, 20], [5, 20]], 'int16')
+	_raster(d / 'sample_user_data' / 'landcover.tif', a)
+	(d / 'sample_user_data' / 'landcover_to_crop_table.csv').write_text('crop_name,lucode\nwheat,20\n', encoding='utf-8')
+	drv = ogr.GetDriverByName('ESRI Shapefile')
+	s = osr.SpatialReference()
+	s.ImportFromEPSG(25830)
+	v = drv.CreateDataSource(str(d / 'sample_user_data' / 'aggregate_shape.shp'))
+	lyr = v.CreateLayer('aggregate_shape', s, ogr.wkbPolygon)
+	f = ogr.Feature(lyr.GetLayerDefn())
+	f.SetGeometry(ogr.CreateGeometryFromWkt('POLYGON((450000 4109800,450200 4109800,450200 4110000,450000 4110000,'
+	                                        '450000 4109800))'))
+	lyr.CreateFeature(f)
+	v = None
+	with zipfile.ZipFile(path, 'w') as z:
+		for p in d.rglob('*'):
+			z.write(p, p.relative_to(d.parent).as_posix())
+	return path
+
+
+def test_crop_data_and_its_example(data, tmp_path):
+	from ecoser.app import cropdata
+	with pytest.raises(ValueError, match='download the crop data'):
+		projects.create_example('crop_production')
+	z = _crop_zip(tmp_path / 'CropProduction.zip')
+	seen = []
+	m = cropdata.download('3.21.0', url=z.as_uri(), progress=lambda done, total: seen.append(done))
+	assert m == data / 'crop_data' / 'CropProduction-3.21.0' / 'model_data' and seen
+	assert projects.settings()['crop_data'] == str(m)
+	assert cropdata.model_data('3.21.0') == m and cropdata.sample_data('3.21.0') == m.parent / 'sample_user_data'
+	folder = projects.create_example('crop_production')
+	assert folder.name == 'example_crop_1'
+	raw = yaml.safe_load(projects.recipe_text(folder))
+	assert raw['inputs']['lulc'] == {'file': 'files/landcover.tif'} and raw['area'] == 'files/aggregate_shape.shp'
+	assert raw['tables']['landcover_to_crop'] == 'files/landcover_to_crop_table.csv'
+	assert raw['tables']['observed_yield'] == str(m / 'crop_to_observed_yield.csv')
+	assert raw['crs'] == 'EPSG:25830'
+	r, problems = projects.check(folder)
+	assert problems == []  # the codes 1 and 5 grow no crop: landcover_to_crop lists only the crops
+
+
+def test_crop_data_zip_outside_its_folder(tmp_path):
+	import zipfile
+	from ecoser.app import cropdata
+	z = tmp_path / 'bad.zip'
+	with zipfile.ZipFile(z, 'w') as f:
+		f.writestr('../evil.txt', 'x')
+	with zipfile.ZipFile(z) as f, pytest.raises(ValueError, match='outside'):
+		cropdata._extract(f, tmp_path / 'out')

@@ -114,6 +114,8 @@ def test_a_project_from_the_parameters(tmp_path, monkeypatch):
 		projects.create_from_invest('my run', data.encode(), 'c.invest.json')
 	with pytest.raises(ValueError, match='not text'):
 		projects.create_from_invest('other', b'\xff\xfe\x00', 'c.invest.json')
+	folder, _ = projects.create_from_invest(None, data.encode(), 'c.invest.json')  # named by its model
+	assert folder.name == 'crop_1'
 
 
 def test_older_parameter_sets(tmp_path):

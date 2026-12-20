@@ -25,7 +25,7 @@ MODULE = 'natcap.invest.seasonal_water_yield'
 
 # input of the recipe -> arg of InVEST, its kind and unit (UDUNITS); monthly: twelve rasters in a table month -> path
 INPUTS = {
-	'lulc': {'arg': 'lulc_raster_path', 'kind': 'raster', 'categorical': True},
+	'lulc': {'arg': 'lulc_raster_path', 'kind': 'raster', 'categorical': True, 'land_cover': True},
 	'dem': {'arg': 'dem_raster_path', 'kind': 'raster', 'unit': 'm'},
 	# 1-4: groups A-D; the dual groups A/D, B/D and C/D of HiHydroSoil and HYSOGs250m (14, 24, 34) are taken as D
 	'soil_group': {'arg': 'soil_group_path', 'kind': 'raster', 'categorical': True},

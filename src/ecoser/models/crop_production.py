@@ -14,14 +14,15 @@ NAME = 'crop_production'
 MODULE = 'natcap.invest.crop_production_percentile'
 
 INPUTS = {
-	'lulc': {'arg': 'landcover_raster_path', 'kind': 'raster', 'categorical': True},
+	'lulc': {'arg': 'landcover_raster_path', 'kind': 'raster', 'categorical': True, 'land_cover': True},
 	'aggregate_polygons': {'arg': 'aggregate_polygon_path', 'kind': 'vector', 'optional': True},
 }
 # the tables of the crop data: crop -> raster or CSV (see the user's guide of InVEST)
 # passthrough: tables of the crop data of the Natural Capital Alliance, given to InVEST as they are (their path column
 # is relative to the table, and the nutrient table has every nutrient column of InVEST)
 TABLES = {
-	'landcover_to_crop': {'arg': 'landcover_to_crop_table_path', 'columns': ['crop_name', 'lucode']},
+	# partial: the codes of the land cover that it does not list grow no crop (InVEST only warns of them)
+	'landcover_to_crop': {'arg': 'landcover_to_crop_table_path', 'columns': ['crop_name', 'lucode'], 'partial': True},
 	'percentile_yield': {'arg': 'percentile_yield_csv_table', 'columns': ['crop_name', 'path'], 'passthrough': True},
 	'climate_bin': {'arg': 'climate_bin_raster_table', 'columns': ['crop_name', 'path'], 'passthrough': True},
 	'observed_yield': {'arg': 'observed_yield_raster_table', 'columns': ['crop_name', 'path'], 'passthrough': True},

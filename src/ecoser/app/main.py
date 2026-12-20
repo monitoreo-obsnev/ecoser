@@ -14,7 +14,7 @@ import yaml
 if __package__ in (None, ''):  # Streamlit runs this file as a script: import the package by its name
 	sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from ecoser import __version__, fetch, tables  # noqa: E402
-from ecoser.app import mapdraw, projects, results, sources, study  # noqa: E402
+from ecoser.app import cropdata, mapdraw, projects, results, sources, study  # noqa: E402
 from ecoser.models import MODELS  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
@@ -86,20 +86,53 @@ def page_projects():
 	         'Earth Engine and with your own files, runs the models with natcap.invest, and keeps everything needed '
 	         'to repeat the run. A **project** is a recipe (what to compute, where and with which data), the files it '
 	         'uses and its runs.')
+	st.subheader('New project')
+	st.caption('Choose what to model: the project gets a name by itself (carbon_1, awy_1...), which you can change '
+	           'below at any time. Next comes its study area and period; or create an example that runs as it is, '
+	           'over a small watershed of Sierra Nevada, to see what the model gives before choosing your own area.')
+	pilots = st.checkbox('Also the pilots of Andalucía', value=False, key='new_pilots',
+	                     help='Sketches of the water models in gauged watersheds of Andalucía: they run only with '
+	                          'local files of yours (the watersheds of the gauges, the soils and the tables).')
 	with st.form('new'):
-		st.subheader('New project')
+		tpl = st.selectbox('What to model', list(projects.templates(pilots=pilots)), format_func=projects.template_label,
+		                   help='Anywhere: every input from Earth Engine and the tables built from maps, each value with '
+		                        'its source (Annual water yield: the depth to bedrock of MonitorEO covers only Spain; '
+		                        'elsewhere, give yours). The pilots of Andalucía need local files.')
 		c1, c2 = st.columns(2)
-		name = c1.text_input('Name', placeholder='e.g. sierra_nevada_carbon')
-		tpl = c2.selectbox('Start from the example recipe', list(projects.templates()),
-		                   help='global_*: every input from Earth Engine and the tables built from maps, each value '
-		                        'with its source (global_awy: the depth to bedrock of MonitorEO covers only Spain; '
-		                        'elsewhere, give yours); andalucia_*: the pilots, with local files to add')
-		if st.form_submit_button('Create project', type='primary'):
+		create = c1.form_submit_button('Create project', type='primary', help='Then choose its study area and period.')
+		example = c2.form_submit_button('Create a ready-to-run example',
+		                                help='The same recipe over a small watershed of Sierra Nevada (Granada, Spain; '
+		                                     'HydroBASINS 2090704140, 127 km²), with its CRS, pixel and period: it '
+		                                     'runs as it is. Not for the pilots of Andalucía (for Crop Production, '
+		                                     'see its example below).')
+		if create or example:
 			try:
-				folder = projects.create(name, tpl)
-				go(page='Study area and period', project=folder.name)
-			except ValueError as e:
+				if example:
+					model = (yaml.safe_load(projects.templates()[tpl].read_text(encoding='utf-8')) or {}).get('model')
+					if projects.is_pilot(tpl) or model not in projects.EXAMPLES:
+						raise ValueError('the examples are those of the recipes that run anywhere (Carbon, Annual '
+						                 'water yield, Seasonal water yield)')
+					folder = projects.create_example(model)
+					go(page='Run', project=folder.name)
+				else:
+					folder = projects.create(None, tpl)
+					go(page='Study area and period', project=folder.name)
+			except (ValueError, OSError) as e:
 				st.error(str(e))
+	with st.expander('Crop Production: the example of InVEST, without Earth Engine'):
+		st.caption('The sample of Crop Production of InVEST (a land cover of 30 m in Oregon, USA, with barley, wheat and '
+		           'soybean) with the crop data of InVEST: the observed yields of Monfreda et al. (2008, '
+		           'https://doi.org/10.1029/2007GB002947) and the percentile yields by climate bin of Mueller et al. '
+		           f'(2012, https://doi.org/10.1038/nature11420), which the app downloads once (about '
+		           f'{cropdata.SIZE_MB} MB) from the releases of InVEST.')
+		if st.button('Create the example of Crop Production', key='crop_example'):
+			try:
+				if cropdata.model_data() is None:
+					_download_crop_data()
+				folder = projects.create_example('crop_production')
+				go(page='Run', project=folder.name)
+			except (ValueError, OSError) as e:
+				st.error(f'Could not make it: {e}')
 	with st.form('import'):
 		st.subheader('Or import the parameters of InVEST Workbench')
 		st.caption('A parameter set saved by InVEST Workbench (File > Save as > Parameters only, .invest.json) of '
@@ -107,30 +140,56 @@ def page_projects():
 		           'tables and parameters become the recipe of a new project, which you can then complete or change '
 		           'to data of MonitorEO. Its paths must be absolute (the default of the Workbench) for ecoser to find '
 		           'the files on this computer.')
-		c1, c2 = st.columns(2)
-		iname = c1.text_input('Name', placeholder='e.g. my_invest_run', key='import_name')
-		up = c2.file_uploader('Parameter set', type=['json'], key='import_file')
+		up = st.file_uploader('Parameter set', type=['json'], key='import_file')
 		if st.form_submit_button('Import'):
 			if up is None:
 				st.error('choose the parameter set (.invest.json)')
 			else:
 				try:
-					folder, notes = projects.create_from_invest(iname, up.getvalue(), up.name)
+					folder, notes = projects.create_from_invest(None, up.getvalue(), up.name)
 					st.session_state['import_notes'] = notes
 					go(page='Study area and period', project=folder.name)
 				except ValueError as e:
 					st.error(str(e))
-	st.subheader('Models')
-	for model in MODELS:
-		with st.expander(model.replace('_', ' ').capitalize()):
-			st.write(summary_of(model))
 	existing = projects.projects()
 	if existing:
 		st.subheader('Your projects')
 		for name, folder in existing.items():
-			runs = projects.runs(folder)
-			last = projects.status(runs[0]).get('state') if runs else 'no runs yet'
-			st.write(f"**{name}**: {len(runs)} run{'' if len(runs) == 1 else 's'} (last: {last})")
+			_project_row(name, folder)
+	st.subheader('Models')
+	for model in MODELS:
+		with st.expander(model.replace('_', ' ').capitalize()):
+			st.write(summary_of(model))
+
+
+def _project_row(name, folder):
+	"""A project in the list of the page Projects: what it models, its runs, and open, rename or delete it."""
+	runs = projects.runs(folder)
+	last = projects.status(runs[0]).get('state') if runs else 'no runs yet'
+	try:
+		model = (yaml.safe_load(projects.recipe_text(folder)) or {}).get('model', '?')
+	except (OSError, yaml.YAMLError, AttributeError):
+		model = '?'
+	with st.expander(f"{name} · {str(model).replace('_', ' ')} · {len(runs)} run{'' if len(runs) == 1 else 's'} "
+	                 f'(last: {last})'):
+		if st.button('Open', key=f'open_{name}'):
+			go(page='Study area and period', project=name)
+		new = st.text_input('Name', value=name, key=f'rename_{name}',
+		                    help='Letters, digits, - and _ (other characters become _).')
+		if st.button('Rename', key=f'dorename_{name}', disabled=new.strip() == name):
+			try:
+				folder = projects.rename(folder, new)
+				go(project=folder.name)
+			except (ValueError, RuntimeError, OSError) as e:
+				st.error(str(e))
+		sure = st.checkbox('Delete this project, its files and its runs: they cannot be recovered',
+		                   key=f'sure_{name}')
+		if st.button('Delete project', key=f'delete_{name}', disabled=not sure):
+			try:
+				projects.delete(folder)
+				st.rerun()
+			except (ValueError, RuntimeError, OSError) as e:
+				st.error(str(e))
 
 
 AREA_WAYS = ('Draw on the map', 'Watersheds (HydroBASINS)', 'Protected area (WDPA)',
@@ -177,6 +236,8 @@ def page_study(folder):
 	elif isinstance(raw.get('area'), dict):
 		st.info(f"The recipe has the region of MonitorEO {raw['area']} as its area (in the YAML). Choose it below to "
 		        'make it a file of the project, which the water models need as their watersheds.')
+	elif study.is_area_file(raw.get('area')) and not path.exists():
+		st.info('Choose the study area of the project below.')
 	elif raw.get('area'):
 		st.info(f"The recipe has the area {raw['area']} (chosen on the page Recipe or in the YAML). Choose a study "
 		        'area below to replace it.')
@@ -728,6 +789,22 @@ def _crop_data_setting(m):
 			st.caption(f"Found in it: {', '.join(Path(p).name for p in found.values())}.")
 		else:
 			st.warning(f"No table of the crop data of InVEST in it ({', '.join(m.CROP_DATA.values())}).")
+	if not (folder.strip() and m.crop_data_tables(folder.strip())):
+		if st.button(f'Download the crop data of InVEST (about {cropdata.SIZE_MB} MB)', key='crop_download'):
+			try:
+				_download_crop_data()
+				st.rerun()
+			except (ValueError, OSError) as e:
+				st.error(f'Could not download them: {e}')
+
+
+def _download_crop_data():
+	"""Download the crop data of InVEST (cropdata.download) with a progress bar; they become the setting crop_data."""
+	bar = st.progress(0.0, text='Downloading the crop data of InVEST...')
+	cropdata.download(progress=lambda done, total: bar.progress(min(done / total, 1.0) if total else 0.0,
+	                                                            text=f'Downloading the crop data of InVEST: '
+	                                                                 f'{done / 1e6:.0f} MB'))
+	bar.empty()
 
 
 def _inputs_table(r):

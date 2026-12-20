@@ -222,6 +222,8 @@ def page_study(folder):
 	elif isinstance(raw.get('area'), dict):
 		st.info(f"The recipe has the region of MonitorEO {raw['area']} as its area (in the YAML). Choose it below to "
 		        'make it a file of the project, which the water models need as their watersheds.')
+	elif study.is_area_file(raw.get('area')) and not path.exists():
+		st.info('Choose the study area of the project below.')
 	elif raw.get('area'):
 		st.info(f"The recipe has the area {raw['area']} (chosen on the page Recipe or in the YAML). Choose a study "
 		        'area below to replace it.')

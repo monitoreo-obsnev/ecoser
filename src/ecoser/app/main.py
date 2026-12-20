@@ -13,7 +13,7 @@ import yaml
 
 if __package__ in (None, ''):  # Streamlit runs this file as a script: import the package by its name
 	sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from ecoser import __version__, fetch, tables  # noqa: E402
+from ecoser import __version__, fetch, help as helps, tables  # noqa: E402
 from ecoser.app import cropdata, mapdraw, projects, results, sources, study  # noqa: E402
 from ecoser.models import MODELS  # noqa: E402
 
@@ -590,6 +590,7 @@ def _recipe_form(folder):
 		head = f"{name}{' (monthly)' if spec.get('monthly') else ''}{f' [{unit}]' if unit else ''}"
 		names = {'example': 'Earth Engine: source of ecoser', 'catalog': 'Earth Engine: catalog of MonitorEO',
 		         'ee': 'Earth Engine: any dataset', 'file': 'my file', 'none': 'not used'}
+		_help_line(model, 'input', name)
 		with st.expander(head + f': {names[now]}', expanded=False):
 			how = st.radio('Source', choices, index=choices.index(now) if now in choices else 0,
 			               format_func=names.get, horizontal=True, key=key + 'how_' + name)
@@ -694,6 +695,7 @@ def _recipe_form(folder):
 			values.insert(0, current)
 			labels.insert(0, sources.label_built(current) if isinstance(current, dict) else f'{current} (in the YAML)')
 		up_key = key + 'tab_' + name
+		_help_line(model, 'table', name)
 		new = _upload_here(folder, name, ('.csv',), ('.csv',))
 		if new:  # the selectbox below shows it: first, and its value set before it is drawn
 			lab = labels[values.index(new)] if new in values else f'{new} (my table)'
@@ -712,7 +714,8 @@ def _recipe_form(folder):
 		r['parameters'] = dict(raw.get('parameters') or {})
 		for name, spec in m.PARAMETERS.items():
 			now = r['parameters'].get(name)
-			help_ = sources.PARAMETER_HELP.get(name, '') + (f" Unit: {spec['unit']}." if spec.get('unit') else '')
+			help_ = helps.text(model, 'parameter', name) + (f" Unit: {spec['unit']}." if spec.get('unit') else '')
+			_help_line(model, 'parameter', name)
 			if 'options' in spec:
 				r['parameters'][name] = st.selectbox(name, spec['options'], help=help_, key=key + 'par_' + name,
 				                                     index=spec['options'].index(now) if now in spec['options'] else 0)
@@ -732,6 +735,13 @@ def _recipe_form(folder):
 	if st.button('Save the recipe', type='primary', disabled=r == raw, key=key + 'save'):
 		sources.write(folder, r)
 		st.rerun()
+
+
+def _help_line(model, kind, name):
+	"""The explanation of the input, table or parameter NAME of MODEL, with the link to its section of the wiki."""
+	t = helps.text(model, kind, name)
+	if t:
+		st.caption(f'**{name}**: {t} [More in the wiki]({helps.url(model, name)})')
 
 
 def _upload_here(folder, name, exts, pick_exts):

@@ -13,6 +13,7 @@ import numpy as np
 RASTERS = ('.tif', '.tiff')
 VECTORS = ('.gpkg', '.shp', '.geojson')
 TABLES = ('.csv',)
+SKIP = {'inputs', 'taskgraph_cache'}  # folders of a workspace that are not outputs
 # viridis (perceptually uniform and readable with colour blindness; van der Walt & Smith, matplotlib), 10 steps
 VIRIDIS = np.array([[68, 1, 84], [72, 40, 120], [62, 73, 137], [49, 104, 142], [38, 130, 142], [31, 158, 137],
                     [53, 183, 121], [110, 206, 88], [181, 222, 43], [253, 231, 37]], dtype=float)
@@ -20,12 +21,17 @@ VIRIDIS = np.array([[68, 1, 84], [72, 40, 120], [62, 73, 137], [49, 104, 142], [
 
 def outputs(workspace):
 	"""The outputs of a workspace of InVEST: {'rasters': [...], 'vectors': [...], 'tables': [...]} with the paths of
-	its main folder first and those of intermediate/ after them (the prepared inputs, in inputs/, are left out)."""
+	its main folder and its subfolders of outputs first and those of intermediate* after them (the prepared inputs,
+	in inputs/, and the caches of InVEST are left out)."""
 	ws = Path(workspace)
 	out = {'rasters': [], 'vectors': [], 'tables': []}
 	if not ws.exists():
 		return out
-	for folder in [ws] + sorted(p for p in ws.iterdir() if p.is_dir() and p.name.startswith('intermediate')):
+	folders = [d for d in sorted(ws.rglob('*')) if d.is_dir() and not (set(d.relative_to(ws).parts) & SKIP)
+	           and not any(x.startswith('_tmp') for x in d.relative_to(ws).parts)]
+	# the main folder and its outputs (output/, output/per_pixel/ of Annual Water Yield) first, intermediate after
+	folders = [ws] + sorted(folders, key=lambda d: (d.relative_to(ws).parts[0].startswith('intermediate'), str(d)))
+	for folder in folders:
 		for p in sorted(folder.iterdir()):
 			ext = p.suffix.lower()
 			if p.is_file():
@@ -33,6 +39,87 @@ def outputs(workspace):
 					if ext in exts:
 						out[key].append(p)
 	return out
+
+
+# pint symbols that UDUNITS writes otherwise
+_UDUNITS = {'a': 'year', 'metric_ton': 't', 'currency': 'currency', 'none': '1'}
+
+
+def units_text(units):
+	"""A unit of the MODEL_SPEC of InVEST (pint) as UDUNITS writes it ('mm', 't ha-1', 'mm year-1', '1' for none), or
+	None if it has no unit (classes, codes)."""
+	if units is None:
+		return None
+	items = getattr(units, '_units', None)
+	if items is None:
+		return str(units)
+	if not items:
+		return '1'
+	reg = getattr(units, '_REGISTRY', None)
+	out = []
+	for name, power in items.items():
+		try:
+			sym = reg.get_symbol(name) if reg is not None else name
+		except Exception:  # noqa: BLE001 (a unit pint has no symbol for, e.g. currency)
+			sym = name
+		sym = _UDUNITS.get(sym, _UDUNITS.get(name, sym))
+		power = int(power) if float(power).is_integer() else power
+		out.append(sym if power == 1 else f'{sym}{power}')
+	return ' '.join(out)
+
+
+def _template(path, suffix=''):
+	"""The regular expression of a path of the MODEL_SPEC of InVEST: [CROP], [MONTH]... are any text, and the results
+	suffix SUFFIX (_SUFFIX before the extension) is optional."""
+	import re
+	stem, ext = os.path.splitext(path)
+	rx = re.sub(r'\\\[[A-Z_]+\\\]', '.+', re.escape(stem))
+	return re.compile(rx + (f'(_{re.escape(suffix)})?' if suffix else '') + re.escape(ext) + '$')
+
+
+def output_spec(model, workspace, path, suffix=''):
+	"""The output of the MODEL_SPEC of InVEST of MODEL (a model of ecoser) that is the file PATH of WORKSPACE, run with
+	the results suffix SUFFIX (the name of the recipe):
+	{'units': units_text or None, 'about': its description, 'fields': {column: units_text}} (fields of vectors and
+	tables), or None if InVEST does not describe it (or natcap.invest is not installed)."""
+	import importlib
+	from ..models import MODELS
+	try:
+		spec = importlib.import_module(MODELS[model].MODULE).MODEL_SPEC
+	except Exception:  # noqa: BLE001
+		return None
+	try:
+		rel = Path(path).relative_to(workspace).as_posix()
+	except ValueError:
+		return None
+	for out in spec.outputs:
+		p = getattr(out, 'path', None)
+		if not p or not _template(p, suffix).match(rel):
+			continue
+		fields = {}
+		for f in (getattr(out, 'columns', None) or getattr(out, 'fields', None) or []):
+			u = units_text(getattr(f, 'units', None))
+			if u and not (u == '1' and (f.id.lower().endswith('id') or f.id.lower() == 'month')):  # ids, not values
+				fields[f.id] = u
+		u = units_text(getattr(out, 'units', None))
+		if u is None and 'float' in str(getattr(out, 'data_type', '')):
+			u = '1'  # a ratio or fraction: no unit
+		return {'units': u, 'about': ' '.join(str(getattr(out, 'about', '') or '').split()), 'fields': fields}
+	return None
+
+
+def total(sm, units):
+	"""The total over the raster of a summary SM (summary()) of values in UNITS (units_text) per area or as a depth of
+	water: (value, its unit) for t ha-1 (t: the sum times the pixel in ha) and mm, mm year-1, mm month-1 (m3, m3
+	year-1...: the sum times the pixel in m2 / 1000), else None."""
+	if not units or sm.get('sum') is None or not sm.get('pixel_area_m2'):
+		return None
+	head, *rest = units.split(' ')
+	if units.endswith(' ha-1') and len(rest) == 1:
+		return sm['sum'] * sm['pixel_area_m2'] / 1e4, head
+	if head == 'mm':
+		return sm['sum'] * sm['pixel_area_m2'] / 1000, ' '.join(['m3', *rest])
+	return None
 
 
 def _read(path, max_size=None):

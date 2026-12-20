@@ -257,7 +257,7 @@ def test_projects_page(data):
 	at = st_testing.AppTest.from_file(MAIN, default_timeout=120).run()
 	assert not at.exception
 	box = [s for s in at.selectbox if s.label == 'What to model'][0]
-	assert not any('andalucia' in o for o in box.options)  # the pilots, only when asked for
+	assert not any('andalucia' in o for o in box.options)  # the pilots of Andalucía, not in the app
 	box.set_value('global_carbon')
 	[b for b in at.button if b.label == 'Create project'][0].click().run()
 	assert not at.exception
@@ -277,8 +277,8 @@ def test_projects_page(data):
 	assert list(projects.projects()) == ['example_awy_1']
 	assert at.radio(key='page').value == 'Run'
 	at.radio(key='page').set_value('Projects').run()
-	at.checkbox(key='new_pilots').check().run()
-	assert any('andalucia_awy' in o for o in [s for s in at.selectbox if s.label == 'What to model'][0].options)
+	assert not at.exception
+	assert not [c for c in at.checkbox if c.key == 'new_pilots']  # no way to offer the pilots in the app
 
 
 def test_launcher_pages():

@@ -131,6 +131,9 @@ el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que l
 
 - App, página Receta: junto a cada entrada, tabla y parámetro, una explicación breve y un enlace a su sección de la
   nueva página de la wiki *Inputs and parameters*, que `ecoser.help.wiki_page()` escribe con los mismos textos.
+- App: los pilotos de Andalucía ya no se ofrecen al crear un proyecto (necesitan ficheros locales que aún no existen y
+  los ejemplos listos para ejecutar los sustituyen). Sus recetas siguen en `src/ecoser/recipes/` para la línea de
+  órdenes y la validación futura con las estaciones de aforo de la ROEA.
 
 ### 0.7.1 (2026-12-20)
 
@@ -307,6 +310,9 @@ is merged, the workflow Release tags `v<version>` and publishes the release, whi
 
 - App, page Recipe: next to each input, table and parameter, a short explanation and a link to its section of the new
   wiki page *Inputs and parameters*, which `ecoser.help.wiki_page()` writes from the same texts.
+- App: the pilots of Andalucía are no longer offered when creating a project (they need local files that do not exist
+  yet, and the ready-to-run examples replace them). Their recipes stay in `src/ecoser/recipes/` for the command line
+  and the future validation against the gauging stations of ROEA.
 
 *0.7.1 (2026-12-20)*
 

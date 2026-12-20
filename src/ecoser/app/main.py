@@ -90,21 +90,17 @@ def page_projects():
 	st.caption('Choose what to model: the project gets a name by itself (carbon_1, awy_1...), which you can change '
 	           'below at any time. Next comes its study area and period; or create an example that runs as it is, '
 	           'over a small watershed of Sierra Nevada, to see what the model gives before choosing your own area.')
-	pilots = st.checkbox('Also the pilots of Andalucía', value=False, key='new_pilots',
-	                     help='Sketches of the water models in gauged watersheds of Andalucía: they run only with '
-	                          'local files of yours (the watersheds of the gauges, the soils and the tables).')
 	with st.form('new'):
-		tpl = st.selectbox('What to model', list(projects.templates(pilots=pilots)), format_func=projects.template_label,
+		tpl = st.selectbox('What to model', list(projects.templates(pilots=False)), format_func=projects.template_label,
 		                   help='Anywhere: every input from Earth Engine and the tables built from maps, each value with '
 		                        'its source (Annual water yield: the depth to bedrock of MonitorEO covers only Spain; '
-		                        'elsewhere, give yours). The pilots of Andalucía need local files.')
+		                        'elsewhere, give yours).')
 		c1, c2 = st.columns(2)
 		create = c1.form_submit_button('Create project', type='primary', help='Then choose its study area and period.')
 		example = c2.form_submit_button('Create a ready-to-run example',
 		                                help='The same recipe over a small watershed of Sierra Nevada (Granada, Spain; '
 		                                     'HydroBASINS 2090704140, 127 km²), with its CRS, pixel and period: it '
-		                                     'runs as it is. Not for the pilots of Andalucía (for Crop Production, '
-		                                     'see its example below).')
+		                                     'runs as it is (for Crop Production, see its example below).')
 		if create or example:
 			try:
 				if example:

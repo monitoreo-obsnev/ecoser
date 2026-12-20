@@ -197,6 +197,67 @@ def test_updater_decisions():
 	assert updater.ARCHIVE.format(ref='v0.2.0').endswith('/archive/v0.2.0.zip')
 
 
+def test_projects_without_a_name(data):
+	assert list(projects.templates(pilots=False)) == ['global_awy', 'global_carbon', 'global_swy']
+	assert 'pilot of Andalucía' in projects.template_label('andalucia_awy')
+	assert 'anywhere' in projects.template_label('global_carbon')
+	a = projects.create(None, 'global_carbon')
+	b = projects.create('  ', 'global_carbon')
+	c = projects.create(None, 'global_awy')
+	assert (a.name, b.name, c.name) == ('carbon_1', 'carbon_2', 'awy_1')
+	assert 'model: carbon' in projects.recipe_text(a)
+
+
+def test_rename_and_delete(data):
+	folder = _carbon_project('demo')
+	run = folder / 'runs' / '20261220-120000'
+	run.mkdir()
+	(run / 'recipe.yaml').write_text(f"area: {folder / 'files' / 'area.gpkg'}\n", encoding='utf-8')
+	(run / 'status.json').write_text('{"state": "done"}', encoding='utf-8')
+	projects.create('other', 'global_carbon')
+	with pytest.raises(ValueError, match='already exists'):
+		projects.rename(folder, 'other')
+	new = projects.rename(folder, 'sierra nevada')
+	assert new.name == 'sierra_nevada' and not folder.exists()
+	assert str(new / 'files' / 'area.gpkg') in (new / 'runs' / run.name / 'recipe.yaml').read_text(encoding='utf-8')
+	assert projects.rename(new, 'sierra_nevada') == new
+	(new / 'runs' / run.name / 'status.json').write_text(json.dumps({'state': 'running', 'pid': os.getpid()}),
+	                                                     encoding='utf-8')
+	with pytest.raises(RuntimeError, match='in progress'):
+		projects.delete(new)
+	with pytest.raises(RuntimeError, match='in progress'):
+		projects.rename(new, 'x')
+	(new / 'runs' / run.name / 'status.json').write_text('{"state": "done"}', encoding='utf-8')
+	projects.delete(new)
+	assert list(projects.projects()) == ['other']
+	with pytest.raises(ValueError, match='not a project'):
+		projects.delete(data)
+
+
+def test_projects_page(data):
+	st_testing = pytest.importorskip('streamlit.testing.v1')
+	at = st_testing.AppTest.from_file(MAIN, default_timeout=120).run()
+	assert not at.exception
+	box = [s for s in at.selectbox if s.label == 'What to model'][0]
+	assert not any('andalucia' in o for o in box.options)  # the pilots, only when asked for
+	box.set_value('global_carbon')
+	[b for b in at.button if b.label == 'Create project'][0].click().run()
+	assert not at.exception
+	assert list(projects.projects()) == ['carbon_1']
+	at.radio(key='page').set_value('Projects').run()
+	at.text_input(key='rename_carbon_1').set_value('my area').run()
+	at.button(key='dorename_carbon_1').click().run()
+	assert not at.exception
+	assert list(projects.projects()) == ['my_area']
+	assert at.button(key='delete_my_area').disabled
+	at.checkbox(key='sure_my_area').check().run()
+	at.button(key='delete_my_area').click().run()
+	assert not at.exception
+	assert projects.projects() == {}
+	at.checkbox(key='new_pilots').check().run()
+	assert any('andalucia_awy' in o for o in [s for s in at.selectbox if s.label == 'What to model'][0].options)
+
+
 def test_launcher_pages():
 	from ecoser.app import launcher
 	assert 'Safari 16.4' in launcher.old_safari_page(8601)

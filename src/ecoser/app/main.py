@@ -86,17 +86,20 @@ def page_projects():
 	         'Earth Engine and with your own files, runs the models with natcap.invest, and keeps everything needed '
 	         'to repeat the run. A **project** is a recipe (what to compute, where and with which data), the files it '
 	         'uses and its runs.')
+	st.subheader('New project')
+	st.caption('Choose what to model: the project gets a name by itself (carbon_1, awy_1...), which you can change '
+	           'below at any time. Next comes its study area and period.')
+	pilots = st.checkbox('Also the pilots of Andalucía', value=False, key='new_pilots',
+	                     help='Sketches of the water models in gauged watersheds of Andalucía: they run only with '
+	                          'local files of yours (the watersheds of the gauges, the soils and the tables).')
 	with st.form('new'):
-		st.subheader('New project')
-		c1, c2 = st.columns(2)
-		name = c1.text_input('Name', placeholder='e.g. sierra_nevada_carbon')
-		tpl = c2.selectbox('Start from the example recipe', list(projects.templates()),
-		                   help='global_*: every input from Earth Engine and the tables built from maps, each value '
-		                        'with its source (global_awy: the depth to bedrock of MonitorEO covers only Spain; '
-		                        'elsewhere, give yours); andalucia_*: the pilots, with local files to add')
+		tpl = st.selectbox('What to model', list(projects.templates(pilots=pilots)), format_func=projects.template_label,
+		                   help='Anywhere: every input from Earth Engine and the tables built from maps, each value with '
+		                        'its source (Annual water yield: the depth to bedrock of MonitorEO covers only Spain; '
+		                        'elsewhere, give yours). The pilots of Andalucía need local files.')
 		if st.form_submit_button('Create project', type='primary'):
 			try:
-				folder = projects.create(name, tpl)
+				folder = projects.create(None, tpl)
 				go(page='Study area and period', project=folder.name)
 			except ValueError as e:
 				st.error(str(e))
@@ -107,30 +110,56 @@ def page_projects():
 		           'tables and parameters become the recipe of a new project, which you can then complete or change '
 		           'to data of MonitorEO. Its paths must be absolute (the default of the Workbench) for ecoser to find '
 		           'the files on this computer.')
-		c1, c2 = st.columns(2)
-		iname = c1.text_input('Name', placeholder='e.g. my_invest_run', key='import_name')
-		up = c2.file_uploader('Parameter set', type=['json'], key='import_file')
+		up = st.file_uploader('Parameter set', type=['json'], key='import_file')
 		if st.form_submit_button('Import'):
 			if up is None:
 				st.error('choose the parameter set (.invest.json)')
 			else:
 				try:
-					folder, notes = projects.create_from_invest(iname, up.getvalue(), up.name)
+					folder, notes = projects.create_from_invest(None, up.getvalue(), up.name)
 					st.session_state['import_notes'] = notes
 					go(page='Study area and period', project=folder.name)
 				except ValueError as e:
 					st.error(str(e))
-	st.subheader('Models')
-	for model in MODELS:
-		with st.expander(model.replace('_', ' ').capitalize()):
-			st.write(summary_of(model))
 	existing = projects.projects()
 	if existing:
 		st.subheader('Your projects')
 		for name, folder in existing.items():
-			runs = projects.runs(folder)
-			last = projects.status(runs[0]).get('state') if runs else 'no runs yet'
-			st.write(f"**{name}**: {len(runs)} run{'' if len(runs) == 1 else 's'} (last: {last})")
+			_project_row(name, folder)
+	st.subheader('Models')
+	for model in MODELS:
+		with st.expander(model.replace('_', ' ').capitalize()):
+			st.write(summary_of(model))
+
+
+def _project_row(name, folder):
+	"""A project in the list of the page Projects: what it models, its runs, and open, rename or delete it."""
+	runs = projects.runs(folder)
+	last = projects.status(runs[0]).get('state') if runs else 'no runs yet'
+	try:
+		model = (yaml.safe_load(projects.recipe_text(folder)) or {}).get('model', '?')
+	except (OSError, yaml.YAMLError, AttributeError):
+		model = '?'
+	with st.expander(f"{name} · {str(model).replace('_', ' ')} · {len(runs)} run{'' if len(runs) == 1 else 's'} "
+	                 f'(last: {last})'):
+		if st.button('Open', key=f'open_{name}'):
+			go(page='Study area and period', project=name)
+		new = st.text_input('Name', value=name, key=f'rename_{name}',
+		                    help='Letters, digits, - and _ (other characters become _).')
+		if st.button('Rename', key=f'dorename_{name}', disabled=new.strip() == name):
+			try:
+				folder = projects.rename(folder, new)
+				go(project=folder.name)
+			except (ValueError, RuntimeError, OSError) as e:
+				st.error(str(e))
+		sure = st.checkbox('Delete this project, its files and its runs: they cannot be recovered',
+		                   key=f'sure_{name}')
+		if st.button('Delete project', key=f'delete_{name}', disabled=not sure):
+			try:
+				projects.delete(folder)
+				st.rerun()
+			except (ValueError, RuntimeError, OSError) as e:
+				st.error(str(e))
 
 
 AREA_WAYS = ('Draw on the map', 'Watersheds (HydroBASINS)', 'Protected area (WDPA)',

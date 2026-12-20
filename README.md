@@ -76,7 +76,8 @@ y su cuota de research EECUs por usuario.
 La app (en inglés) abre ecoser en su propia ventana (pywebview con Streamlit, como
 [borreguil-detector](https://github.com/monitoreo-obsnev/borreguil-detector)), sin línea de comandos:
 
-- **Proyectos**: una receta, sus ficheros y sus ejecuciones, en `~/ecoser/projects/` (`ECOSER_DATA_DIR`).
+- **Proyectos**: una receta, sus ficheros y sus ejecuciones, en `~/ecoser/projects/` (`ECOSER_DATA_DIR`). Se crean
+  eligiendo qué modelar, con un nombre automático que se puede cambiar, y se pueden renombrar y borrar.
 - **Área y periodo de estudio**, el primer paso de un proyecto nuevo: el área, en un mapa (OpenStreetMap o imagen de
   Esri), son polígonos o rectángulos dibujados en él, las cuencas de [HydroBASINS](https://doi.org/10.1002/hyp.9740)
   de la vista que se pulsen (con toda la cuenca aguas arriba, si se quiere), un área protegida de WDPA, una unidad
@@ -124,6 +125,13 @@ ver [App de escritorio](#app-de-escritorio)).
 Cada versión es una *release* de GitHub, que Zenodo archiva con su propio DOI. Toda PR que cambie lo que
 reciben los usuarios (`src/`, `environment.yml`, `installer/`) sube la versión y añade aquí su entrada; al fusionarla,
 el workflow Release crea la etiqueta `v<versión>` y publica la *release*, que la app instala sola.
+
+### 0.7.0 (2026-12-20)
+
+- App: un proyecto nuevo se crea eligiendo solo qué modelar; su nombre se pone solo (`carbon_1`, `awy_1`...) y se
+  puede cambiar después. En *Your projects*, cada proyecto se abre, se renombra o se borra (con confirmación; no
+  mientras se ejecuta). Los pilotos de Andalucía, que necesitan ficheros locales, solo aparecen si se piden. La
+  importación de los parámetros de InVEST Workbench tampoco pide nombre.
 
 ### 0.6.0 (2026-12-19)
 
@@ -231,12 +239,13 @@ monthly Kc of FAO-56 and the rain events of ERA5-Land (the days of each month wi
 monitoreo). The crosswalks of classes (`worldcover_tr55.csv`, `resolve_sj2002.csv`) say what each choice assumes.
 
 **Desktop app.** `ecoser-app` opens ecoser in a window of its own (pywebview and Streamlit, like borreguil-detector):
-projects in `~/ecoser`; first the study area and period of a new project, on a map: polygons or rectangles drawn on
-it, the watersheds of HydroBASINS of the view clicked on the map (each with every basin upstream, if asked), a
-protected area of WDPA, an administrative unit of FAO GAUL or a municipality of Spain (found by name) or an uploaded
-file (zipped shapefile, GeoPackage, GeoJSON), saved as `files/study_area.gpkg` (with `ws_id`, so that it is also the watersheds of the water models) with
-a suggested CRS (the UTM zone) and pixel; and the period, from presets or typed, with warnings about the dates of the
-data; a form where every input (raster or vector) and every CSV table of the model comes from a
+projects in `~/ecoser` (created by choosing what to model, with a name of their own that can be changed, and deleted
+from the app); first the study area and period of a new project, on a map: polygons or rectangles drawn on it, the
+watersheds of HydroBASINS of the view clicked on the map (each with every basin upstream, if asked), a protected area
+of WDPA, an administrative unit of FAO GAUL or a municipality of Spain (found by name) or an uploaded file (zipped
+shapefile, GeoPackage, GeoJSON), saved as `files/study_area.gpkg` (with `ws_id`, so that it is also the watersheds of
+the water models) with a suggested CRS (the UTM zone) and pixel; and the period, from presets or typed, with warnings
+about the dates of the data; a form where every input (raster or vector) and every CSV table of the model comes from a
 source of ecoser, a variable of the MonitorEO catalog, any Earth Engine dataset or a file uploaded by the user, with
 the parameters of the model explained and the YAML editable; runs in another process with a live log, saying first
 whether and with which project it computes in Earth Engine; results with a preview and summary of each raster, the
@@ -266,6 +275,13 @@ its quota of research EECUs per user.
 **Changes.** Each version is a release of GitHub, archived by Zenodo with a DOI of its own. Every pull request that
 changes what users get (`src/`, `environment.yml`, `installer/`) raises the version and adds its entry here; once it
 is merged, the workflow Release tags `v<version>` and publishes the release, which the app installs by itself.
+
+*0.7.0 (2026-12-20)*
+
+- App: a new project is created by choosing only what to model; it is named by itself (`carbon_1`, `awy_1`...) and
+  can be renamed later. In *Your projects*, each project is opened, renamed or deleted (with a confirmation; not while
+  it runs). The pilots of Andalucía, which need local files, are offered only when asked for. The import of the
+  parameters of InVEST Workbench does not ask for a name either.
 
 *0.6.0 (2026-12-19)*
 
